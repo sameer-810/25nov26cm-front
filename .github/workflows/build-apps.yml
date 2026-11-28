@@ -77,7 +77,10 @@ jobs:
       - run: npm run typecheck
       # Runs on this machine (no EAS build minutes); EAS supplies the signing key and the next version code.
       - name: Build signed ${{ matrix.ext }} with EAS
-        run: npx --yes eas-cli@latest build --local --platform android --profile ${{ matrix.profile }} --non-interactive --output "nfskills-portal-${{ github.run_number }}.${{ matrix.ext }}"
+        # One retry: Gradle downloads plugins from public servers, which now and then fail for a moment.
+        run: |
+          build() { npx --yes eas-cli@latest build --local --platform android --profile ${{ matrix.profile }} --non-interactive --output "nfskills-portal-${{ github.run_number }}.${{ matrix.ext }}"; }
+          build || { echo "Build failed; retrying once in 60 seconds."; sleep 60; build; }
       - uses: actions/upload-artifact@v5
         with:
           name: android-${{ matrix.ext }}-${{ github.run_number }}
@@ -174,4 +177,10 @@ jobs:
           | `nfskills-portal-unsigned-*.ipa` | iPhone: unsigned; installs only after re-signing (Sideloadly or AltStore) |
           | `nfskills-portal-setup-*.exe` | Windows: run the installer (SmartScreen: More info -> Run anyway) |
           EOF
-          gh release create "v1.0.${{ github.run_number }}" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NF Skills Portal 1.0.${{ github.run_number }}" --notes-file notes.md
+          TAG="v1.0.${{ github.run_number }}"
+          # Re-running failed jobs adds their files to the release this run already published.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" files/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NF Skills Portal 1.0.${{ github.run_number }}" --notes-file notes.md
+          fi
