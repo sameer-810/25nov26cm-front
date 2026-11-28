@@ -5,8 +5,9 @@ name: Build apps
 #   Android  .aab  (expo-app/, Ubuntu; to upload to Google Play)
 #   iOS      .ipa  (expo-app/, macOS; unsigned, see below)
 #   Windows  .exe  (desktop/, Windows installer)
-# All three open the portal website, so a website change needs no new app. Download the files from
-# the run's page: Actions -> Build apps -> the run -> Artifacts.
+# All three open the portal website, so a website change needs no new app. Each run publishes a
+# GitHub Release (Code -> Releases) with every file attached; they are also under the run's Artifacts.
+# "Run workflow" lets you pick which Android file to build and whether to publish the release.
 #
 # Settings (GitHub -> Settings -> Secrets and variables -> Actions):
 #   Secret    EXPO_TOKEN   required; a token of the Expo account that owns the project (expo-app/app.json).
@@ -15,6 +16,19 @@ name: Build apps
 
 on:
   workflow_dispatch:
+    inputs:
+      android:
+        description: "Android build"
+        type: choice
+        default: both
+        options:
+          - both
+          - preview (APK, install directly)
+          - production (AAB, Google Play)
+      release:
+        description: "Publish a GitHub Release with the files"
+        type: boolean
+        default: true
   push:
     branches: [main]
     paths:
@@ -38,9 +52,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { profile: preview, ext: apk }
-          - { profile: production, ext: aab }
+        # A push builds both; a manual run builds what "Android build" says.
+        include: ${{ fromJSON(startsWith(inputs.android, 'preview') && '[{"profile":"preview","ext":"apk"}]' || startsWith(inputs.android, 'production') && '[{"profile":"production","ext":"aab"}]' || '[{"profile":"preview","ext":"apk"},{"profile":"production","ext":"aab"}]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -136,3 +149,29 @@ jobs:
           path: desktop/dist/nfskills-portal-setup-*.exe
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    needs: [android, ios, windows]
+    # Publishes whatever built, so one failed platform doesn't hold back the others.
+    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.release) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish release v1.0.${{ github.run_number }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'EOF'
+          | File | For |
+          |---|---|
+          | `nfskills-portal-*.apk` | Android phones: download and install directly |
+          | `nfskills-portal-*.aab` | Google Play: upload in Play Console (Release -> Create new release) |
+          | `nfskills-portal-unsigned-*.ipa` | iPhone: unsigned; installs only after re-signing (Sideloadly or AltStore) |
+          | `nfskills-portal-setup-*.exe` | Windows: run the installer (SmartScreen: More info -> Run anyway) |
+          EOF
+          gh release create "v1.0.${{ github.run_number }}" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NF Skills Portal 1.0.${{ github.run_number }}" --notes-file notes.md
