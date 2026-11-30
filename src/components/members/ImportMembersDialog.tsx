@@ -11,9 +11,9 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Download, FileSpreadsheet } from "lucide-react";
 
-type Field = "firstName" | "lastName" | "username" | "email" | "role" | "password" | "phone" | "education" | "studentWhatsapp"
-  | "parentWhatsapp" | "position" | "department" | "biometricId" | "status" | "location";
-const FIELDS: { key: Field; label: string; required?: boolean; guesses: string[] }[] = [
+type Field = string;
+interface FieldSpec { key: Field; label: string; required?: boolean; guesses: string[] }
+const MEMBER_FIELDS: FieldSpec[] = [
   { key: "firstName", label: "First name", required: true, guesses: ["first name", "firstname", "first_name", "given name"] },
   { key: "lastName", label: "Last name", required: true, guesses: ["last name", "lastname", "last_name", "surname", "family name"] },
   { key: "username", label: "Username", required: true, guesses: ["username", "user name", "login", "user_name"] },
@@ -30,23 +30,52 @@ const FIELDS: { key: Field; label: string; required?: boolean; guesses: string[]
   { key: "status", label: "Status (Active / Inactive)", guesses: ["status", "account status", "active"] },
   { key: "location", label: "Location (Default / Required / Not required)", guesses: ["location", "location rule"] },
 ];
+// The student sheet as academies keep it: who, contact, and fees. The rest is added later on Members.
+const STUDENT_FIELDS: FieldSpec[] = [
+  { key: "name", label: "Name", required: true, guesses: ["name", "full name", "student name", "student"] },
+  { key: "phone", label: "Contact", required: true, guesses: ["contact", "phone", "mobile", "phone number", "contact number", "whatsapp"] },
+  { key: "location", label: "Location", guesses: ["location", "city", "branch", "address"] },
+  { key: "course", label: "Course", guesses: ["course", "program", "course name"] },
+  { key: "totalFees", label: "Total fees", guesses: ["total fees", "total fee", "fees", "fee", "course fees"] },
+  { key: "received", label: "Total received", guesses: ["total received", "received", "paid", "amount paid", "fees paid"] },
+  { key: "balance", label: "Balance (checked against fees − received)", guesses: ["balance", "due", "pending amount", "balance amount"] },
+  { key: "joiningDate", label: "Joining date", guesses: ["joining date", "join date", "date of joining", "admission date", "date"] },
+  { key: "paymentStatus", label: "Payment status (worked out from the amounts)", guesses: ["payment status", "status", "fee status"] },
+  { key: "email", label: "Email", guesses: ["email", "e-mail", "email address", "mail"] },
+  { key: "education", label: "Current education", guesses: ["education", "current education", "qualification"] },
+];
 const SKIP = "__skip";
-const SAMPLE: Record<string, string> = {
-  "First name": "Asha", "Last name": "Khan", Username: "asha.k", Email: "asha.k@example.com", Role: "Employee",
-  Password: "", Phone: "9876543210", "Current education (students)": "", "Student WhatsApp": "", "Parent WhatsApp": "",
-  Position: "", Department: "", "Biometric ID": "", "Status (Active / Inactive)": "Active", "Location (Default / Required / Not required)": "Default",
+
+const KINDS = {
+  members: {
+    fields: MEMBER_FIELDS, endpoint: "/api/users/import", noun: "Members", button: "Import Excel", file: "member",
+    description: "Excel (.xlsx, .xls) or CSV, up to 500 rows. Each row is added with the same rules as Add Member. Rows with no password get a random one: use Reset Password on Members to give them a sign-in.",
+    sample: {
+      "First name": "Asha", "Last name": "Khan", Username: "asha.k", Email: "asha.k@example.com", Role: "Employee",
+      Password: "", Phone: "9876543210", "Current education (students)": "", "Student WhatsApp": "", "Parent WhatsApp": "",
+      Position: "", Department: "", "Biometric ID": "", "Status (Active / Inactive)": "Active", "Location (Default / Required / Not required)": "Default",
+    } as Record<string, string | number>,
+  },
+  students: {
+    fields: STUDENT_FIELDS, endpoint: "/api/users/import-students", noun: "Students", button: "Import Students", file: "student",
+    description: "Excel (.xlsx, .xls) or CSV, up to 500 rows. Name and contact are required; a username is made from them, and the email, education and batch can be filled in later on Members. Total fees becomes a fee invoice and the amount received a payment against it. A contact already on a student is skipped. Use Reset Password on Members to give a student a sign-in.",
+    sample: {
+      Location: "Pune", Name: "Asha Khan", Course: "AI Mastery", "Total Fees": 25000, "Total Received": 10000, Balance: 15000,
+      "Joining Date": "2026-01-05", "Payment Status": "Partial", contact: "9876543210",
+    } as Record<string, string | number>,
+  },
 };
 
 interface Report {
-  total: number; valid: number; created: number;
+  total: number; valid: number; created: number; invoices?: number;
   duplicates: { row: number; name: string; reason: string }[];
   failed: { row: number; name: string; message: string }[];
 }
 
-async function saveSheet(rows: Record<string, string | number>[], fileName: string) {
+async function saveSheet(rows: Record<string, string | number>[], fileName: string, sheetName: string) {
   const XLSX = await import("xlsx");
   const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(rows), "Members");
+  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(rows), sheetName);
   XLSX.writeFile(book, fileName);
 }
 
@@ -54,7 +83,8 @@ async function saveSheet(rows: Record<string, string | number>[], fileName: stri
 // here, the server checks every row without saving (the preview), then creates each one through
 // the same rules as Add Member. Passwords never come back; leave the column empty and use
 // Reset Password on Members to give someone a sign-in.
-export default function ImportMembersDialog() {
+export default function ImportMembersDialog({ kind = "members" }: { kind?: keyof typeof KINDS }) {
+  const { fields: FIELDS, endpoint, noun, button, file: filePrefix, description, sample } = KINDS[kind];
   const api = useMcqApi();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
@@ -69,14 +99,15 @@ export default function ImportMembersDialog() {
   const read = async (file: File) => {
     try {
       const XLSX = await import("xlsx");
-      const book = XLSX.read(await file.arrayBuffer());
-      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(book.Sheets[book.SheetNames[0]], { defval: "", raw: false });
+      // Raw values, so a date cell reads as a date rather than in whatever order the sheet displays it.
+      const book = XLSX.read(await file.arrayBuffer(), { cellDates: true });
+      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(book.Sheets[book.SheetNames[0]], { defval: "", raw: true });
       const cols = Object.keys(rows[0] || {});
       if (!rows.length) throw new Error("The first sheet has no rows under its header");
       setFileName(file.name);
       setHeaders(cols);
-      setSheet(rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, String(v ?? "").trim()]))));
-      const guess = (f: (typeof FIELDS)[number]) => cols.find((c) => [f.label.toLowerCase(), ...f.guesses].includes(c.trim().toLowerCase()));
+      setSheet(rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, (v instanceof Date ? XLSX.SSF.format("yyyy-mm-dd", v) : String(v ?? "")).trim()]))));
+      const guess = (f: FieldSpec) => cols.find((c) => [f.label.toLowerCase(), ...f.guesses].includes(c.trim().toLowerCase()));
       setMap(Object.fromEntries(FIELDS.map((f) => [f.key, guess(f) || SKIP])) as Record<Field, string>);
       setPreview(null);
       setDone(null);
@@ -89,13 +120,13 @@ export default function ImportMembersDialog() {
   const unmappedRequired = FIELDS.filter((f) => f.required && !mappedFields.includes(f));
 
   const run = useMutation({
-    mutationFn: (dryRun: boolean) => api.post<Report>("/api/users/import", { rows: mapped(), dryRun }),
+    mutationFn: (dryRun: boolean) => api.post<Report>(endpoint, { rows: mapped(), dryRun }),
     onSuccess: (report, dryRun) => {
       if (dryRun) { setPreview(report); return; }
       setDone(report);
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
       queryClient.invalidateQueries({ queryKey: ["/api/policy"] });
-      toast({ title: `${report.created} members added`, description: `${report.duplicates.length} already exist, ${report.failed.length} had problems` });
+      toast({ title: `${report.created} ${noun.toLowerCase()} added`, description: `${report.invoices ? `${report.invoices} fee invoices, ` : ""}${report.duplicates.length} already exist, ${report.failed.length} had problems` });
     },
     onError: (err: Error) => toast({ title: "Import failed", description: err.message, variant: "destructive" }),
   });
@@ -103,37 +134,35 @@ export default function ImportMembersDialog() {
   // The rows that weren't imported, as they were in the file, with the reason. Passwords are left out.
   const downloadProblems = (report: Report) => {
     const reasons = new Map<number, string>([...report.failed.map((f) => [f.row, f.message] as const), ...report.duplicates.map((d) => [d.row, `Duplicate: ${d.reason}`] as const)]);
-    const passwordColumn = map.password !== SKIP ? map.password : "";
+    const passwordColumn = map.password && map.password !== SKIP ? map.password : "";
     const rows = [...reasons.keys()].sort((a, b) => a - b).map((row) => {
       const { [passwordColumn]: _password, ...original } = sheet[row - 2] || {};
       return { Row: row, Reason: reasons.get(row) || "", ...original };
     });
-    return saveSheet(rows, "member-import-problems.xlsx");
+    return saveSheet(rows, `${filePrefix}-import-problems.xlsx`, noun);
   };
 
   const report = done || preview;
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) reset(); setOpen(o); }}>
       <DialogTrigger asChild>
-        <Button variant="outline" data-testid="button-import-members"><FileSpreadsheet className="w-4 h-4 mr-2" />Import Excel</Button>
+        <Button variant="outline" data-testid={`button-import-${kind}`}><FileSpreadsheet className="w-4 h-4 mr-2" />{button}</Button>
       </DialogTrigger>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Import Members</DialogTitle>
-          <DialogDescription>
-            Excel (.xlsx, .xls) or CSV, up to 500 rows. Each row is added with the same rules as Add Member. Rows with no password get a random one: use Reset Password on Members to give them a sign-in.
-          </DialogDescription>
+          <DialogTitle>Import {noun}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row gap-2">
             <Input type="file" accept=".xlsx,.xls,.csv" onChange={(e) => { const f = e.target.files?.[0]; if (f) read(f); e.target.value = ""; }} aria-label="Spreadsheet" data-testid="input-import-members-file" />
-            <Button type="button" variant="outline" className="shrink-0" onClick={() => saveSheet([SAMPLE], "members-template.xlsx")} data-testid="button-members-template">
+            <Button type="button" variant="outline" className="shrink-0" onClick={() => saveSheet([sample], `${filePrefix}s-template.xlsx`, noun)} data-testid="button-members-template">
               <Download className="w-4 h-4 mr-2" />Template
             </Button>
           </div>
           {!!headers.length && (
             <>
-              <p className="text-sm text-muted-foreground">{fileName} · {sheet.length} rows. Match each member field to a column (* required):</p>
+              <p className="text-sm text-muted-foreground">{fileName} · {sheet.length} rows. Match each field to a column (* required):</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {FIELDS.map((f) => (
                   <div key={f.key} className="space-y-1">
@@ -160,7 +189,7 @@ export default function ImportMembersDialog() {
               {!done && (
                 <div className="flex gap-2 flex-wrap">
                   <Button variant="outline" disabled={!!unmappedRequired.length || run.isPending} onClick={() => run.mutate(true)} data-testid="button-members-check">Check Rows</Button>
-                  <Button disabled={!preview || !preview.valid || run.isPending} onClick={() => run.mutate(false)} data-testid="button-members-import">Import {preview ? preview.valid : ""} Members</Button>
+                  <Button disabled={!preview || !preview.valid || run.isPending} onClick={() => run.mutate(false)} data-testid="button-members-import">Import {preview ? preview.valid : ""} {noun}</Button>
                 </div>
               )}
             </>
@@ -169,7 +198,7 @@ export default function ImportMembersDialog() {
             <div className="space-y-2 rounded-md border p-3" data-testid="members-import-report">
               <div className="flex gap-2 flex-wrap text-sm">
                 <Badge variant="outline">{report.total} rows</Badge>
-                {done ? <Badge>{done.created} imported</Badge> : <Badge variant="secondary">{report.valid} valid</Badge>}
+                {done ? <Badge>{done.created} imported{done.invoices ? `, ${done.invoices} fee invoices` : ""}</Badge> : <Badge variant="secondary">{report.valid} valid</Badge>}
                 <Badge variant="outline">{report.duplicates.length} duplicates</Badge>
                 <Badge variant={report.failed.length ? "destructive" : "outline"}>{report.failed.length} invalid</Badge>
                 {done && done.valid > done.created && <Badge variant="destructive">{done.valid - done.created} failed</Badge>}

@@ -83,7 +83,7 @@ export default function MembersPage() {
   const [accessTouched, setAccessTouched] = useState(false);
 
   const [editForm, setEditForm] = useState({
-    firstName: "", lastName: "", email: "", phone: "", education: "", role: "", password: "", biometricId: "", managerId: "",
+    firstName: "", lastName: "", email: "", phone: "", education: "", location: "", role: "", password: "", biometricId: "", managerId: "",
     studentWhatsapp: "", parentWhatsapp: "",
     assignedSchedules: [] as string[],
     roleIds: [] as string[],
@@ -340,6 +340,7 @@ export default function MembersPage() {
       email: member.email,
       phone: member.phone || "",
       education: member.education || "",
+      location: member.location || "",
       role: roleValue,
       roleIds: (member.roleIds || []).map(String),
       password: "",
@@ -599,7 +600,7 @@ export default function MembersPage() {
         </div>
         <div className="flex items-center gap-2 flex-wrap">
         {(user?.organizationId as { type?: string } | undefined)?.type === "academy" && isMcqStaff(user) && <AddExternalUserDialog />}
-        {user?.role === "org_admin" && <ImportMembersDialog />}
+        {user?.role === "org_admin" && <><ImportMembersDialog /><ImportMembersDialog kind="students" /></>}
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogTrigger asChild>
             <Button data-testid="button-create-member">
@@ -957,6 +958,7 @@ export default function MembersPage() {
             </div>
             <div><Label>Email</Label><Input type="email" data-testid="input-edit-email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} required /></div>
             <div><Label>Phone Number</Label><Input type="tel" data-testid="input-edit-phone" value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} placeholder="e.g. +1 234 567 8900" /></div>
+            {getRoleName(editForm.role) === "student" && <div><Label>Location</Label><Input data-testid="input-edit-location" value={editForm.location || ""} onChange={(e) => setEditForm({ ...editForm, location: e.target.value })} placeholder="City or branch" /></div>}
 
             {isStudentOrEmployee(editForm.role) && (
               <div className="space-y-3 p-3 rounded-md border border-green-200 dark:border-green-800 bg-green-50/50 dark:bg-green-950/20">
