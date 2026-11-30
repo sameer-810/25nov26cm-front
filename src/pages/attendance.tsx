@@ -27,7 +27,8 @@ const statusBadge: Record<string, { className: string; label: string }> = {
   not_marked: { className: "bg-muted text-muted-foreground", label: "Not Marked" },
 };
 
-const sourceLabels: Record<string, string> = { app: "App", manual: "Staff", biometric: "Fingerprint" };
+// "auto": nobody checked out, so the session closed itself 24 hours after check-in.
+const sourceLabels: Record<string, string> = { app: "App", manual: "Staff", biometric: "Fingerprint", auto: "Auto checked out (24 h)" };
 
 // How a check-in or check-out was made; nothing for records older than the field.
 function SourceTag({ source }: { source?: string | null }) {

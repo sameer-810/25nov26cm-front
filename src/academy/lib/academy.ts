@@ -257,6 +257,9 @@ export interface Lecture {
   notes: string;
   subject?: string;
   topicId?: { _id: string; title: string; subject?: string } | null;
+  // Every syllabus topic the lecture taught (topicId is the first), and topics outside the syllabus.
+  coveredTopics?: { topicId: { _id: string; title: string; subject?: string } | string | null; markedAt?: string }[];
+  customTopics?: string[];
   portion?: string;
   description?: string;
   batchId?: Batch | null;

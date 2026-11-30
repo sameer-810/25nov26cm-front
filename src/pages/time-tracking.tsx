@@ -91,6 +91,15 @@ export default function TimeTrackingPage() {
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [running?.startedAt]);
 
+  // The server stops a timer 3 hours after it starts; at that moment, fetch the saved entry.
+  const TIMER_LIMIT_SECONDS = 3 * 60 * 60;
+  const reachedLimit = isTimerRunning && elapsedSeconds >= TIMER_LIMIT_SECONDS;
+  useEffect(() => {
+    if (!reachedLimit) return;
+    queryClient.invalidateQueries({ queryKey: ["/api/timetracking/timer"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/timetracking"] });
+  }, [reachedLimit]);
+
   const { data: orgData } = useQuery({
     queryKey: ["/api/organizations/my"],
     queryFn: async () => {
@@ -370,8 +379,9 @@ export default function TimeTrackingPage() {
                     <div className="flex items-center gap-2 px-3 h-10 bg-primary/10 rounded-md">
                       <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
                       <span className="font-mono text-sm font-medium" data-testid="text-timer-elapsed">
-                        {formatElapsed(elapsedSeconds)}
+                        {formatElapsed(Math.min(elapsedSeconds, TIMER_LIMIT_SECONDS))}
                       </span>
+                      <span className="text-xs text-muted-foreground">stops by itself at 3:00:00</span>
                     </div>
                   )}
                   {!isTimerRunning ? (

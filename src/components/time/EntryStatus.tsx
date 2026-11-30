@@ -15,6 +15,8 @@ export interface TimeEntryRow {
   endTime: string;
   duration: number;
   source?: "timer" | "manual";
+  // Nobody stopped the timer, so it stopped itself 3 hours after it started.
+  autoStopped?: boolean;
   status?: "running" | "pending" | "approved" | "rejected";
   rejectionReason?: string;
   history?: HistoryItem[];
@@ -28,7 +30,7 @@ const TONES: Record<string, string> = {
 };
 const LABELS: Record<string, string> = { pending: "Pending approval", approved: "Approved", rejected: "Rejected" };
 const ACTIONS: Record<string, string> = {
-  started: "Timer started", stopped: "Timer stopped", submitted: "Submitted", edited: "Edited",
+  started: "Timer started", stopped: "Timer stopped", auto_stopped: "Stopped automatically after 3 hours", submitted: "Submitted", edited: "Edited",
   resubmitted: "Sent for approval again", approved: "Approved", rejected: "Rejected",
 };
 
@@ -41,6 +43,7 @@ export function StatusBadge({ entry }: { entry: TimeEntryRow }) {
     <span className="flex items-center gap-1 flex-wrap">
       <Badge variant="outline" className={`text-[11px] ${TONES[status] || ""}`} data-testid={`badge-status-${entry._id}`}>{LABELS[status] || status}</Badge>
       <Badge variant="secondary" className="text-[11px]">{entry.source === "timer" ? "Timer" : "Manual"}</Badge>
+      {entry.autoStopped && <Badge variant="outline" className="text-[11px]" title="Nobody stopped it, so it stopped 3 hours after it started">Auto-stopped</Badge>}
     </span>
   );
 }
