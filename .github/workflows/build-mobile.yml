@@ -135,7 +135,6 @@ jobs:
     permissions:
       contents: write
     steps:
-    steps:
       - uses: actions/download-artifact@v5
         with:
           path: files
