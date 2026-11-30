@@ -1,13 +1,12 @@
-name: Build apps
+name: Build mobile apps
 
-# Builds the portal's apps from this repository:
-#   Android  .apk  (expo-app/, Ubuntu; to install directly)
-#   Android  .aab  (expo-app/, Ubuntu; to upload to Google Play)
-#   iOS      .ipa  (expo-app/, macOS; unsigned, see below)
-#   Windows  .exe  (desktop/, Windows installer)
-# All three open the portal website, so a website change needs no new app. Each run publishes a
-# GitHub Release (Code -> Releases) with every file attached; they are also under the run's Artifacts.
-# "Run workflow" lets you pick which Android file to build and whether to publish the release.
+# Builds the portal's phone apps from expo-app/:
+#   Android  .apk  (Ubuntu; install directly on a phone)
+#   Android  .aab  (Ubuntu; upload to Google Play)
+#   iOS      .ipa  (macOS; unsigned, see the ios job)
+# The apps open the portal website, so a website change needs no new app. Each run publishes a
+# GitHub Release "mobile-v1.0.<run>" (Code -> Releases); the files are also under the run's Artifacts.
+# "Run workflow" lets you pick the Android file, skip iOS, and skip the release.
 #
 # Settings (GitHub -> Settings -> Secrets and variables -> Actions):
 #   Secret    EXPO_TOKEN   required; a token of the Expo account that owns the project (expo-app/app.json).
@@ -25,6 +24,10 @@ on:
           - both
           - preview (APK, install directly)
           - production (AAB, Google Play)
+      ios:
+        description: "Build the iOS IPA"
+        type: boolean
+        default: true
       release:
         description: "Publish a GitHub Release with the files"
         type: boolean
@@ -33,18 +36,14 @@ on:
     branches: [main]
     paths:
       - "expo-app/**"
-      - "desktop/**"
-      - ".github/workflows/build-apps.yml"
+      - ".github/workflows/build-mobile.yml"
 
 concurrency:
-  group: build-apps-${{ github.ref }}
+  group: build-mobile-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
-
-env:
-  WEB_URL: ${{ vars.WEB_URL || 'https://portals.nfskills.com' }}
 
 jobs:
   android:
@@ -91,6 +90,7 @@ jobs:
   ios:
     # Unsigned: installs only after re-signing (Sideloadly or AltStore with an Apple ID). A directly
     # installable or App Store build needs an Apple Developer account and signing through EAS.
+    if: github.event_name == 'push' || inputs.ios
     runs-on: macos-latest
     timeout-minutes: 90
     defaults:
@@ -127,45 +127,20 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: desktop
-        shell: bash
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: desktop/package-lock.json
-      - run: npm ci
-      - name: Set the portal address and version
-        run: npm pkg set "portalUrl=$WEB_URL" "version=1.0.${{ github.run_number }}"
-      - name: Build Windows installer
-        run: npx electron-builder --win nsis --publish never
-      - uses: actions/upload-artifact@v5
-        with:
-          name: windows-exe-${{ github.run_number }}
-          path: desktop/dist/nfskills-portal-setup-*.exe
-          if-no-files-found: error
-          retention-days: 30
-
   release:
-    needs: [android, ios, windows]
-    # Publishes whatever built, so one failed platform doesn't hold back the others.
+    needs: [android, ios]
+    # Publishes whatever built, so one failed platform doesn't hold back the other.
     if: ${{ !cancelled() && (github.event_name == 'push' || inputs.release) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+    steps:
       - uses: actions/download-artifact@v5
         with:
           path: files
           merge-multiple: true
-      - name: Publish release v1.0.${{ github.run_number }}
+      - name: Publish release mobile-v1.0.${{ github.run_number }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -175,12 +150,11 @@ jobs:
           | `nfskills-portal-*.apk` | Android phones: download and install directly |
           | `nfskills-portal-*.aab` | Google Play: upload in Play Console (Release -> Create new release) |
           | `nfskills-portal-unsigned-*.ipa` | iPhone: unsigned; installs only after re-signing (Sideloadly or AltStore) |
-          | `nfskills-portal-setup-*.exe` | Windows: run the installer (SmartScreen: More info -> Run anyway) |
           EOF
-          TAG="v1.0.${{ github.run_number }}"
+          TAG="mobile-v1.0.${{ github.run_number }}"
           # Re-running failed jobs adds their files to the release this run already published.
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$TAG" files/* --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NF Skills Portal 1.0.${{ github.run_number }}" --notes-file notes.md
+            gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NF Skills Portal mobile 1.0.${{ github.run_number }}" --notes-file notes.md
           fi

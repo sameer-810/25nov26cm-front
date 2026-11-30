@@ -1,0 +1,78 @@
+name: Build Windows app
+
+# Builds the Windows installer (.exe) of the desktop app in desktop/, which opens the portal website.
+# Each run publishes a GitHub Release "windows-v1.1.<run>" (Code -> Releases).
+#
+# Settings (GitHub -> Settings -> Secrets and variables -> Actions):
+#   Variable  WEB_URL      optional; the site the app opens (default below)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish a GitHub Release with the installer"
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/build-windows.yml"
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  WEB_URL: ${{ vars.WEB_URL || 'https://portals.nfskills.com' }}
+  # 1.1.x: stays above the 1.0.x installers the combined workflow published.
+  APP_VERSION: 1.1.${{ github.run_number }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - name: Set the portal address and version
+        run: npm pkg set "portalUrl=$WEB_URL" "version=$APP_VERSION"
+      - name: Build Windows installer
+        run: npx electron-builder --win nsis --publish never
+      - uses: actions/upload-artifact@v5
+        with:
+          name: windows-exe-${{ github.run_number }}
+          path: desktop/dist/nfskills-portal-setup-*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    needs: windows
+    if: github.event_name == 'push' || inputs.release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish release windows-v${{ env.APP_VERSION }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "windows-v$APP_VERSION" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --title "NF Skills Portal for Windows $APP_VERSION"
+          --notes "Run the installer. Windows may show SmartScreen because the app isn't code-signed: More info -> Run anyway."
