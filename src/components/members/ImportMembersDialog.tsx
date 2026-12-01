@@ -13,7 +13,9 @@ import { Download, FileSpreadsheet } from "lucide-react";
 
 type Field = string;
 interface FieldSpec { key: Field; label: string; required?: boolean; guesses: string[] }
+const USER_ID: FieldSpec = { key: "userId", label: "User ID (blank: next number from Settings)", guesses: ["user id", "userid", "id", "id no", "id no.", "id number", "roll no", "roll no.", "roll number", "student id", "member id", "employee id"] };
 const MEMBER_FIELDS: FieldSpec[] = [
+  USER_ID,
   { key: "firstName", label: "First name", required: true, guesses: ["first name", "firstname", "first_name", "given name"] },
   { key: "lastName", label: "Last name", required: true, guesses: ["last name", "lastname", "last_name", "surname", "family name"] },
   { key: "username", label: "Username", required: true, guesses: ["username", "user name", "login", "user_name"] },
@@ -32,6 +34,7 @@ const MEMBER_FIELDS: FieldSpec[] = [
 ];
 // The student sheet as academies keep it: who, contact, and fees. The rest is added later on Members.
 const STUDENT_FIELDS: FieldSpec[] = [
+  USER_ID,
   { key: "name", label: "Name", required: true, guesses: ["name", "full name", "student name", "student"] },
   { key: "phone", label: "Contact", required: true, guesses: ["contact", "phone", "mobile", "phone number", "contact number", "whatsapp"] },
   { key: "location", label: "Location", guesses: ["location", "city", "branch", "address"] },
