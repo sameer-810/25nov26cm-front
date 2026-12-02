@@ -434,6 +434,8 @@ function TeamAttendanceTab({ roleFilter, token, viewerRole = "", orgType }: { ro
       toast({ title: "Report download failed", description: (err as Error).message, variant: "destructive" });
     }
   }
+  // Check-out time and hours: a manager for their employees, the admin for Member accounts.
+  const showHours = (viewerRole === "manager" && roleFilter === "employee") || roleFilter === "member";
   const pendingCount = pendingApprovalMembers.length;
   const roleLabel = roleFilter === "student" ? "Students" : roleFilter === "teacher" ? "Teachers" : roleFilter === "manager" ? "Managers" : roleFilter === "member" ? "Members" : "Employees";
   const hasMultiplePolicies = policies && policies.length > 1;
@@ -516,7 +518,7 @@ function TeamAttendanceTab({ roleFilter, token, viewerRole = "", orgType }: { ro
                 <TableHead>Name</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Check In</TableHead>
-                {viewerRole === "manager" && roleFilter === "employee" && (
+                {showHours && (
                   <>
                     <TableHead>Check Out</TableHead>
                     <TableHead>Hours</TableHead>
@@ -547,7 +549,7 @@ function TeamAttendanceTab({ roleFilter, token, viewerRole = "", orgType }: { ro
                       <span className={`text-xs px-2 py-1 rounded-md ${sb.className}`}>{sb.label}</span>
                     </TableCell>
                     <TableCell className="text-muted-foreground max-md:p-0 max-md:border-0"><span className="md:hidden text-xs">In </span>{m.checkInTime || "-"}<SourceTag source={m.source} /></TableCell>
-                    {viewerRole === "manager" && roleFilter === "employee" && (
+                    {showHours && (
                       <>
                         <TableCell className="text-muted-foreground max-md:p-0 max-md:border-0"><span className="md:hidden text-xs">Out </span>{m.checkOutTime || "-"}</TableCell>
                         <TableCell className="text-muted-foreground text-xs max-md:p-0 max-md:border-0">

@@ -48,6 +48,9 @@ export function CheckInCard({ today }: { today?: TodayAttendance }) {
     },
   });
 
+  // Who confirms a pending check-in: the admin for a Member account, the manager for an employee.
+  const approver = user?.role === "member" ? "admin" : user?.role === "employee" ? "manager" : "teacher";
+
   const refresh = () => {
     for (const key of ["/api/dashboard/personal", "/api/attendance/my", "/api/attendance/stats"]) {
       queryClient.invalidateQueries({ queryKey: [key] });
@@ -72,7 +75,7 @@ export function CheckInCard({ today }: { today?: TodayAttendance }) {
     onSuccess: (data) => {
       refresh();
       if (data.status === "pending") {
-        toast({ title: "Attendance submitted", description: "Your attendance has been submitted for teacher confirmation." });
+        toast({ title: "Attendance submitted", description: `Your attendance has been submitted for ${approver} confirmation.` });
       } else {
         toast({ title: "Attendance marked successfully" });
       }
@@ -129,7 +132,7 @@ export function CheckInCard({ today }: { today?: TodayAttendance }) {
                   {statusLabels[status]}
                 </Badge>
                 {status === "pending" && (
-                  <span className="text-xs text-chart-3">Awaiting confirmation</span>
+                  <span className="text-xs text-chart-3">Awaiting {approver} confirmation</span>
                 )}
                 {today?.todayCheckIn && (
                   <span className="text-sm text-muted-foreground">
