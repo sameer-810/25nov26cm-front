@@ -4,7 +4,7 @@ import {
   ClipboardList, LifeBuoy, Bot, PhoneCall, UserPlus, Wallet, CalendarDays, TrendingUp, BarChart3, Layers, BookOpen,
 } from "lucide-react";
 import type { useAuth } from "@/lib/auth";
-import { canSeeMembers, canUseAcademy, canUseAcademyPage, canUseCrm, canUseProgress, canUseTickets, canUseTimeTracking, permitted } from "@/academy/lib/academy";
+import { canSeeMembers, canUseAcademy, canUseAcademyPage, canUseCrm, canUseProgress, canUseTickets, canUseTimeTracking, memberHasAttendance, permitted } from "@/academy/lib/academy";
 import { hasMcqAccess } from "@/mcq/lib/roles";
 
 export interface NavItem {
@@ -36,6 +36,7 @@ export function navItemsFor(user: User): NavItem[] {
 
   // A member sees only the features their admin ticked, plus Settings for their password.
   if (user.role === "member") {
+    if (memberHasAttendance(user)) items.push({ group: "Attendance", title: "Attendance", url: "/attendance", icon: CalendarCheck });
     if (canUseTimeTracking(user)) items.push({ group: "Attendance", title: "Time Tracking", url: "/time-tracking", icon: Timer });
     if (hasMcqAccess(user)) items.push({ group: "Academic", title: "MCQ", url: "/mcq", icon: ClipboardList });
     items.push(...academyPages(user));

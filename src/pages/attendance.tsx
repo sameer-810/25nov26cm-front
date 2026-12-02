@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { BiometricPanel } from "@/components/biometric-panel";
+import { CheckInCard } from "@/components/attendance/CheckInCard";
 import { CalendarCheck, CheckCircle2, Clock, XCircle, Users, Bell, Check, X, UserCheck, FileDown, Copy } from "lucide-react";
 import { EmptyState } from "@/components/ui/states";
 import ConfirmDeleteButton from "@/components/ConfirmDeleteButton";
@@ -39,16 +40,20 @@ function SourceTag({ source }: { source?: string | null }) {
 function getRoleTabs(role: string, orgType?: string) {
   if (role === "org_admin") {
     const machines = { value: "biometric", label: "Fingerprint Machines", roleFilter: null };
+    // Member accounts whose admin ticked Attendance.
+    const members = { value: "member", label: "Member Attendance", roleFilter: "member" };
     if (orgType === "academy") {
       return [
         { value: "student", label: "Student Attendance", roleFilter: "student" },
         { value: "teacher", label: "Teacher Attendance", roleFilter: "teacher" },
+        members,
         machines,
       ];
     } else {
       return [
         { value: "employee", label: "Employee Attendance", roleFilter: "employee" },
         { value: "manager", label: "Manager Attendance", roleFilter: "manager" },
+        members,
         machines,
       ];
     }
@@ -99,8 +104,19 @@ export default function AttendancePage() {
     },
   });
 
-  const currentTab = tabs.find((t) => t.value === activeTab);
-  const hasRoleFilter = currentTab?.roleFilter;
+  // A Member account has no dashboard, so it checks in and out here.
+  const isMember = user?.role === "member";
+  const { data: today } = useQuery({
+    queryKey: ["/api/dashboard/personal", "daily"],
+    queryFn: async () => {
+      const res = await apiFetch("/api/dashboard/personal?period=daily", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error("Failed to fetch");
+      return res.json();
+    },
+    enabled: isMember,
+  });
 
   return (
     <div className="p-6 space-y-6">
@@ -108,6 +124,8 @@ export default function AttendancePage() {
         <h1 className="page-title" data-testid="text-attendance-title">Attendance</h1>
         <p className="text-muted-foreground">Track and manage attendance records</p>
       </div>
+
+      {isMember && <CheckInCard today={today} />}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card>
@@ -417,7 +435,7 @@ function TeamAttendanceTab({ roleFilter, token, viewerRole = "", orgType }: { ro
     }
   }
   const pendingCount = pendingApprovalMembers.length;
-  const roleLabel = roleFilter === "student" ? "Students" : roleFilter === "teacher" ? "Teachers" : roleFilter === "manager" ? "Managers" : "Employees";
+  const roleLabel = roleFilter === "student" ? "Students" : roleFilter === "teacher" ? "Teachers" : roleFilter === "manager" ? "Managers" : roleFilter === "member" ? "Members" : "Employees";
   const hasMultiplePolicies = policies && policies.length > 1;
   const selectedPolicyName = effectivePolicyId
     ? policies?.find((p: any) => p._id === effectivePolicyId)?.name

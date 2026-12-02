@@ -1,20 +1,18 @@
 import { apiFetch } from "@/lib/api";
 import { downloadAuthorized } from "@/lib/download";
-import { getCurrentCoordinates, isLocationRequired } from "@/lib/geolocation";
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
-import { queryClient } from "@/lib/queryClient";
 import { permitted } from "@/academy/lib/academy";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
-import { CheckCircle2, Clock, XCircle, CalendarDays, TrendingUp, LogIn, LogOut, Calendar, BarChart3, Download, FileSpreadsheet, FileText, ChevronDown } from "lucide-react";
+import { CheckInCard } from "@/components/attendance/CheckInCard";
+import { CheckCircle2, Clock, XCircle, TrendingUp, Download, FileSpreadsheet, FileText, ChevronDown } from "lucide-react";
 
 const statusColors: Record<string, string> = {
   present: "bg-chart-2/10 text-chart-2",
@@ -58,71 +56,6 @@ export default function MemberDashboard() {
     },
   });
 
-  const { data: orgSettings } = useQuery<any>({
-    queryKey: ["/api/organizations/my"],
-    queryFn: async () => {
-      const res = await apiFetch("/api/organizations/my", { headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) throw new Error("Failed to load organization");
-      return res.json();
-    },
-  });
-
-  const markAttendance = useMutation({
-    mutationFn: async () => {
-      // Send the position whenever the server will ask for it.
-      const coords = isLocationRequired(user, orgSettings) ? await getCurrentCoordinates() : null;
-      const res = await apiFetch("/api/attendance/mark", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(coords ?? {}),
-      });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message);
-      }
-      return res.json();
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/personal"] });
-      if (data.status === "pending") {
-        toast({ title: "Attendance submitted", description: "Your attendance has been submitted for teacher confirmation." });
-      } else {
-        toast({ title: "Attendance marked successfully" });
-      }
-    },
-    onError: (error: Error) => {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
-    },
-  });
-
-  const checkOut = useMutation({
-    mutationFn: async () => {
-      const res = await apiFetch("/api/attendance/checkout", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({}),
-      });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message);
-      }
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/personal"] });
-      toast({ title: "Checked out successfully" });
-    },
-    onError: (error: Error) => {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
-    },
-  });
-
   if (isLoading) {
     return (
       <div className="p-6 space-y-6">
@@ -157,11 +90,6 @@ export default function MemberDashboard() {
   }
 
   const isTeamLead = user?.role === "teacher" || user?.role === "manager" || user?.role === "org_admin";
-
-  const isStudent = user?.role === "student";
-  const canMarkPresent = isStudent && data?.todayStatus === "not_marked";
-  const canMarkAttendance = !isStudent && !data?.hasActiveSession;
-  const canCheckOut = !isStudent && !!data?.hasActiveSession;
 
   const pLabel = periodLabels[period] || "Today";
 
@@ -285,75 +213,7 @@ export default function MemberDashboard() {
         </Select>
       </div>
 
-      {permitted(user, "attendance") && <Card>
-        <CardContent className="p-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className={`w-14 h-14 rounded-full flex items-center justify-center ${statusColors[data?.todayStatus || "not_marked"]}`}>
-                {data?.todayStatus === "present" && <CheckCircle2 className="w-7 h-7" />}
-                {data?.todayStatus === "late" && <Clock className="w-7 h-7" />}
-                {data?.todayStatus === "absent" && <XCircle className="w-7 h-7" />}
-                {data?.todayStatus === "pending" && <Clock className="w-7 h-7" />}
-                {data?.todayStatus === "not_marked" && <CalendarDays className="w-7 h-7" />}
-              </div>
-              <div>
-                <p className="text-lg font-semibold">Today's Status</p>
-                <div className="flex items-center gap-2 mt-1">
-                  <Badge variant="secondary" className={statusColors[data?.todayStatus || "not_marked"]}>
-                    {statusLabels[data?.todayStatus || "not_marked"]}
-                  </Badge>
-                  {data?.todayStatus === "pending" && (
-                    <span className="text-xs text-chart-3">Awaiting confirmation</span>
-                  )}
-                  {data?.todayCheckIn && (
-                    <span className="text-sm text-muted-foreground">
-                      Check-in: {data.todayCheckIn}
-                    </span>
-                  )}
-                  {data?.todayCheckOut && (
-                    <span className="text-sm text-muted-foreground">
-                      Check-out: {data.todayCheckOut}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-            <div className="flex gap-2">
-              {canMarkPresent && (
-                <Button
-                  onClick={() => markAttendance.mutate()}
-                  disabled={markAttendance.isPending}
-                  data-testid="button-mark-present"
-                >
-                  <CheckCircle2 className="w-4 h-4 mr-2" />
-                  {markAttendance.isPending ? "Marking..." : "Mark Present"}
-                </Button>
-              )}
-              {canMarkAttendance && (
-                <Button
-                  onClick={() => markAttendance.mutate()}
-                  disabled={markAttendance.isPending}
-                  data-testid="button-mark-attendance"
-                >
-                  <LogIn className="w-4 h-4 mr-2" />
-                  {markAttendance.isPending ? "Checking in..." : "Check In"}
-                </Button>
-              )}
-              {canCheckOut && (
-                <Button
-                  variant="secondary"
-                  onClick={() => checkOut.mutate()}
-                  disabled={checkOut.isPending}
-                  data-testid="button-checkout"
-                >
-                  <LogOut className="w-4 h-4 mr-2" />
-                  {checkOut.isPending ? "Checking out..." : "Check Out"}
-                </Button>
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>}
+      {permitted(user, "attendance") && <CheckInCard today={data} />}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setDetailType("attendance")} data-testid="card-attendance-rate">

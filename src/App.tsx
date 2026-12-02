@@ -10,7 +10,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { getInitials } from "@/lib/utils";
 import { hasMcqAccess } from "@/mcq/lib/roles";
-import { canSeeMembers, canUseAcademy, canUseAcademyPage, canUseCrm, canUseProgress, canUseTickets, canUseTimeTracking, featureOn, permitted } from "@/academy/lib/academy";
+import { canSeeMembers, canUseAcademy, canUseAcademyPage, canUseCrm, canUseProgress, canUseTickets, canUseTimeTracking, featureOn, memberHasAttendance, permitted } from "@/academy/lib/academy";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -261,10 +261,12 @@ function AuthenticatedRouter() {
 
   // A member opens only the features their admin ticked; every other address is Not Found.
   if (user?.role === "member") {
-    const home = canUseTimeTracking(user) ? "/time-tracking" : hasMcqAccess(user) ? "/mcq" : "/tickets";
+    // Check-in is the first thing of the day, so Attendance is home for a member who has it.
+    const home = memberHasAttendance(user) ? "/attendance" : canUseTimeTracking(user) ? "/time-tracking" : hasMcqAccess(user) ? "/mcq" : "/tickets";
     return (
       <Switch>
         <Route path="/"><Redirect to={home} /></Route>
+        {memberHasAttendance(user) && <Route path="/attendance" component={AttendancePage} />}
         {canUseTimeTracking(user) && <Route path="/time-tracking" component={TimeTrackingPage} />}
         {hasMcqAccess(user) && (
           <Route path="/mcq" nest>

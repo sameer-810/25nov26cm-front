@@ -35,6 +35,10 @@ export const canUseTimeTracking = (user: AcademyUser | null | undefined): boolea
     ? user.permissions.timeTracking === true
     : TIME_TRACKING_ROLES.includes(user?.role || "") || user?.toolAccess?.timeTracking === true);
 
+// A "member" account takes attendance (check-in, check-out, own records) only when its admin ticked it.
+export const memberHasAttendance = (user: AcademyUser | null | undefined): boolean =>
+  user?.role === "member" && featureOn(user, "attendance") && user.permissions?.attendance === true;
+
 // The organization's feature switches (Super Admin / org admin). Missing means on.
 export const featureOn = (user: AcademyUser | null | undefined, feature: string): boolean =>
   user?.organizationId?.features?.[feature] !== false;
