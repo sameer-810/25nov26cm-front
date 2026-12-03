@@ -1,10 +1,10 @@
 import type { ComponentType } from "react";
 import {
   LayoutDashboard, Building2, Users, CalendarCheck, CalendarOff, Settings, Timer, MessageCircle, Files, Receipt,
-  ClipboardList, LifeBuoy, Bot, PhoneCall, UserPlus, Wallet, CalendarDays, TrendingUp, BarChart3, Layers, BookOpen,
+  ClipboardList, LifeBuoy, Bot, PhoneCall, UserPlus, Wallet, CalendarDays, TrendingUp, BarChart3, Layers, BookOpen, Share2,
 } from "lucide-react";
 import type { useAuth } from "@/lib/auth";
-import { canSeeMembers, canUseAcademy, canUseAcademyPage, canUseCrm, canUseProgress, canUseTickets, canUseTimeTracking, memberHasAttendance, permitted } from "@/academy/lib/academy";
+import { canSeeMembers, canSeeShared, canUseAcademy, canUseAcademyPage, canUseCrm, canUseProgress, canUseTickets, canUseTimeTracking, memberHasAttendance, permitted } from "@/academy/lib/academy";
 import { hasMcqAccess } from "@/mcq/lib/roles";
 
 export interface NavItem {
@@ -45,6 +45,7 @@ export function navItemsFor(user: User): NavItem[] {
     items.push({ group: "Communication", title: "Tickets", url: "/tickets", icon: LifeBuoy });
     if (permitted(user, "chat")) items.push({ group: "Communication", title: "Chat", url: "/chat", icon: MessageCircle });
     if (user.permissions?.performanceReports === true) items.push({ group: "Records", title: "Reports", url: "/reports", icon: BarChart3 });
+    if (canSeeShared(user)) items.push({ group: "Records", title: "Shared with me", url: "/shared", icon: Share2 });
     items.push({ group: "Administration", title: "Settings", url: "/settings", icon: Settings });
     return items;
   }
@@ -66,6 +67,7 @@ export function navItemsFor(user: User): NavItem[] {
     items.push({ group: "Communication", title: "WhatsApp", url: "/whatsapp", icon: MessageCircle });
   }
   items.push({ group: "Records", title: "Documents", url: "/documents", icon: Files });
+  if (canSeeShared(user)) items.push({ group: "Records", title: "Shared with me", url: "/shared", icon: Share2 });
   if (user.role === "org_admin" || user.permissions?.performanceReports === true) items.push({ group: "Records", title: "Reports", url: "/reports", icon: BarChart3 });
   items.push({ group: "Administration", title: "Settings", url: "/settings", icon: Settings });
   if (orgType === "company" && ["employee", "manager", "org_admin"].includes(user.role) && permitted(user, "reimbursements")) {

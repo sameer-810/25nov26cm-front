@@ -20,6 +20,8 @@ import { Badge } from "@/components/ui/badge";
 import { RemoteImage } from "@/components/remote-image";
 import { LogOut, Shield, GraduationCap, Briefcase } from "lucide-react";
 import { NAV_GROUPS, isActivePath, navItemsFor } from "@/components/nav-items";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
 
 const roleLabels: Record<string, string> = {
   superadmin: "Super Admin",
@@ -41,6 +43,25 @@ const roleBadgeVariants: Record<string, string> = {
 };
 
 
+// For an account with more than one role: which role the person is acting in. Same account,
+// same attendance and history; only what they see and may do changes.
+function RoleSwitcher({ roles, active, label }: { roles: string[]; active: string; label: (role: string) => string }) {
+  const { switchRole } = useAuth();
+  const { toast } = useToast();
+  const change = (role: string) => switchRole(role).catch((err: Error) => toast({ title: "Couldn't switch role", description: err.message, variant: "destructive" }));
+  return (
+    <div className="mb-3 space-y-1">
+      <span id="acting-as" className="text-xs text-muted-foreground">Acting as</span>
+      <Select value={active} onValueChange={change}>
+        <SelectTrigger className="h-8 text-xs" aria-labelledby="acting-as" data-testid="select-active-role"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {roles.map((r) => <SelectItem key={r} value={r} data-testid={`option-role-${r}`}>{label(r)}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 export function AppSidebar() {
   const { user, logout } = useAuth();
   const [location] = useLocation();
@@ -58,6 +79,7 @@ export function AppSidebar() {
   const orgType = user.organizationId?.type;
 
   const navItems = navItemsFor(user);
+  const roleName = (role: string) => (role === "org_admin" ? (orgType === "academy" ? "Academic Admin" : "Company Admin") : roleLabels[role] || role);
   const navGroups = NAV_GROUPS.map((label) => ({ label, items: navItems.filter((i) => i.group === label) })).filter((g) => g.items.length > 0);
   const OrgIcon = orgType === "academy" ? GraduationCap : orgType === "company" ? Briefcase : Shield;
 
@@ -126,12 +148,11 @@ export function AppSidebar() {
           <div className="flex flex-col min-w-0 flex-1">
             <span className="text-sm font-medium truncate">{user.firstName} {user.lastName}</span>
             <span className={`text-xs px-1.5 py-0.5 rounded-sm w-fit ${roleBadgeVariants[user.role] || ""}`}>
-              {user.role === "org_admin"
-                ? orgType === "academy" ? "Academic Admin" : "Company Admin"
-                : roleLabels[user.role]}
+              {roleName(user.role)}
             </span>
           </div>
         </div>
+        {(user.roles?.length ?? 0) > 1 && <RoleSwitcher roles={user.roles || []} active={user.role} label={roleName} />}
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton onClick={logout} data-testid="button-logout">

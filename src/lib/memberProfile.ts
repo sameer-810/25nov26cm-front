@@ -4,6 +4,10 @@ export interface MemberProfile {
   member: {
     _id: string; firstName: string; lastName: string; username: string; email?: string; phone?: string; role: string;
     userId?: string; photoUrl?: string; isActive: boolean; createdAt: string; organizationId?: { name: string; type: string };
+    extraRoles?: string[]; position?: string; departmentId?: { _id: string; departmentName: string } | null;
+    managerId?: { _id: string; firstName: string; lastName: string } | null;
+    dateOfBirth?: string; gender?: string; address?: string; alternatePhone?: string; emergencyContactName?: string;
+    emergencyContactPhone?: string; joiningDate?: string; employmentType?: string;
   };
   period: { from: string; to: string };
   sections: {
@@ -21,9 +25,14 @@ export interface MemberProfile {
     };
     tickets?: { raised: number; currentlyAssigned: number; pending: number; resolved: number; replies: number; internalNotes: number; attachments: number; transfersMade: number; tickets: { _id: string; ticketKey: string; subject: string; status: string }[] };
     progress?: { courses: { batchId: string; course: string; batchName: string; progress: number; completed: number; totalPortion: number; pending: number }[]; pending: { _id: string; topicTitle: string; originalDate: string }[] };
+    leave?: { approvedDays: number; pending: number; leaves: { _id: string; leaveType: string; startDate: string; endDate: string; isHalfDay?: boolean; days?: number; status: string }[] };
     mcq?: { assigned: number; completed: number; attempted: number; pending: number; missed: number; tests: { testId: string; title: string; state: string; score?: number; totalMarks?: number; percentage?: number; lastAttemptAt?: string | null }[] };
   };
 }
+
+export const EMPLOYMENT_LABELS: Record<string, string> = {
+  full_time: "Full time", part_time: "Part time", contract: "Contract", intern: "Intern", consultant: "Consultant",
+};
 
 export const hoursOf = (minutes = 0) => `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 
@@ -50,6 +59,7 @@ export function profilePdf(p: MemberProfile) {
     line(`Manual entries: ${s.timeTracking.manual.approved} approved, ${s.timeTracking.manual.pending} pending, ${s.timeTracking.manual.rejected} rejected`);
   }
   if (s.sessions) line(`Sessions: ${s.sessions.count}, total ${hoursOf(s.sessions.totalMinutes)}`);
+  if (s.leave) { y += 2; line("Leave", 12, true); line(`Approved days ${s.leave.approvedDays} · Pending requests ${s.leave.pending}`); }
   if (s.attendance) { y += 2; line("Attendance", 12, true); line(`Present ${s.attendance.present || 0} · Late ${s.attendance.late || 0} · Absent ${s.attendance.absent || 0} · Records ${s.attendance.total}`); }
   if (s.leads) {
     y += 2; line("CRM leads", 12, true);

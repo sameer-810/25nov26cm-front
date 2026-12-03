@@ -4,7 +4,8 @@ import { useAuth } from "@/lib/auth";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, School } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, School, Share2 } from "lucide-react";
+import ShareDialog from "@/components/sharing/ShareDialog";
 import { useMcqApi } from "@/mcq/lib/api";
 import { addDays, dayLabel, featureOn, localToday, mondayOf, nameOf, weekOf, type Lecture } from "@/academy/lib/academy";
 import { ListState, StatusBadge } from "@/academy/components/common";
@@ -21,6 +22,7 @@ export default function LecturesPage() {
   // null is closed, "new" is the create form, otherwise the lecture being edited.
   const [editing, setEditing] = useState<Lecture | "new" | null>(null);
   const [marking, setMarking] = useState<Lecture | null>(null);
+  const [sharing, setSharing] = useState<Lecture | null>(null);
   const canManage = user?.role !== "student";
   // Same rule as the /classes route in App.tsx.
   const canOpenClasses = ["org_admin", "teacher", "manager"].includes(user?.role || "") && featureOn(user, "classes");
@@ -78,6 +80,11 @@ export default function LecturesPage() {
                           {lecture.status === "completed" ? "Attendance" : "Mark Attendance"}
                         </Button>
                       )}
+                      {canManage && (
+                        <Button type="button" size="sm" variant="ghost" className="h-7 text-xs w-full" onClick={() => setSharing(lecture)} data-testid={`button-share-lecture-${lecture._id}`}>
+                          <Share2 className="w-3.5 h-3.5 mr-1" />Share
+                        </Button>
+                      )}
                       {!canManage && lecture.notes && <p className="text-xs break-words">{lecture.notes}</p>}
                     </CardContent>
                   </Card>
@@ -89,6 +96,18 @@ export default function LecturesPage() {
       </ListState>
 
       {marking && <LectureAttendanceDialog lecture={marking} onClose={() => setMarking(null)} />}
+      {sharing && (
+        <ShareDialog
+          title={sharing.title}
+          description="Colleagues you pick can open this lecture, read only, under Shared with me. Students are never listed here."
+          recipientsUrl="/api/lectures/share-recipients"
+          sharesUrl={`/api/lectures/${sharing._id}/shares`}
+          permissions={["view"]}
+          share={(recipientIds) => api.post(`/api/lectures/${sharing._id}/shares`, { recipientIds })}
+          revoke={(id) => api.delete(`/api/lectures/${sharing._id}/shares/${id}`)}
+          onClose={() => setSharing(null)}
+        />
+      )}
       {editing && <LectureDialog lecture={editing === "new" ? null : editing} defaultDate={days.includes(today) ? today : days[0]} onClose={() => setEditing(null)} />}
     </div>
   );

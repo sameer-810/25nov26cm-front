@@ -21,6 +21,7 @@ import { generateTestPDF } from "@/mcq/lib/testPdf";
 import QuestionFormDialog from "@/mcq/components/QuestionFormDialog";
 import QuestionBankPicker from "@/mcq/components/QuestionBankPicker";
 import { AssignStudentsDialog, ManageAssignmentsDialog, ShareTestDialog } from "@/mcq/components/TestAssignDialogs";
+import VersionHistoryDialog from "@/mcq/components/VersionHistoryDialog";
 import { externalTestLink } from "./McqTestsPage";
 import TestWindowFields, { fromLocalInput, toLocalInput } from "@/mcq/components/TestWindowFields";
 
@@ -44,6 +45,7 @@ export default function McqTestDetailPage() {
   const [assignMode, setAssignMode] = useState<"class" | "home">("class");
   const [manageOpen, setManageOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [editForm, setEditForm] = useState({ title: "", description: "", duration: 30, maxAttempts: 1, publishRule: "INSTANT" as PublishRule, startDate: "", endDate: "" });
 
   const { data: test, isLoading } = useQuery({
@@ -93,7 +95,8 @@ export default function McqTestDetailPage() {
   });
 
   const updateTest = useMutation({
-    mutationFn: (data: Record<string, unknown>) => api.patch(`/api/mcq/tests/${id}`, data),
+    // The version this page loaded goes along, so a colleague's newer save isn't overwritten.
+    mutationFn: (data: Record<string, unknown>) => api.patch(`/api/mcq/tests/${id}`, { ...data, version: test?.version ?? 0 }),
     onSuccess: (_d, vars) => {
       refresh();
       setEditInfoOpen(false);
@@ -138,6 +141,9 @@ export default function McqTestDetailPage() {
   const canActivate = questionCount >= MINIMUM_QUESTIONS;
   const isDraft = test.status === "DRAFT";
   const canDelete = isAdmin || test.createdBy === user?._id;
+  // Shared to view only: read it and follow results, nothing else (the server refuses the rest too).
+  const canEdit = test.myAccess !== "view";
+  const canShare = test.myAccess ? ["owner", "admin"].includes(test.myAccess) : canDelete;
   const lockedMeta = { subject: test.title, topic: test.description || test.title };
 
   const iconButton = (label: string, icon: React.ReactNode, onClick: () => void, variant: "outline" | "secondary" = "outline", testId?: string) => (
@@ -159,11 +165,13 @@ export default function McqTestDetailPage() {
               <Badge variant={test.status === "ACTIVE" ? "default" : "secondary"}>{test.status}</Badge>
             </div>
             {test.description && <p className="text-muted-foreground text-sm mt-1">{test.description}</p>}
-            {test.creatorName && <p className="text-xs text-muted-foreground mt-1">Created by: <span className="font-medium text-foreground">{test.creatorName}</span></p>}
+            {test.creatorName && <p className="text-xs text-muted-foreground mt-1">Created by: <span className="font-medium text-foreground">{test.creatorName}</span>{test.myAccess === "edit" && " · shared with you to edit"}{!canEdit && " · shared with you to view only"}</p>}
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {iconButton("Download PDF", <Download className="w-4 h-4" />, () => setTemplatePickerOpen(true), "outline", "button-download-pdf")}
+          {iconButton("History", <FileText className="w-4 h-4" />, () => setHistoryOpen(true), "outline", "button-test-history")}
+          {canEdit && (<>
           <div className="flex items-center gap-1.5 border border-border rounded-md px-2 py-1" title="Proctoring warning limit">
             <Camera className="w-3.5 h-3.5 text-muted-foreground" />
             <span className="text-xs text-muted-foreground whitespace-nowrap hidden sm:inline">Warnings:</span>
@@ -191,7 +199,9 @@ export default function McqTestDetailPage() {
             "outline",
             "button-publish-results"
           )}
-          {isAdmin && iconButton("Share", <Share2 className="w-4 h-4" />, () => setShareOpen(true), "outline", "button-share-test")}
+          </>)}
+          {canShare && iconButton("Share", <Share2 className="w-4 h-4" />, () => setShareOpen(true), "outline", "button-share-test")}
+          {canEdit && <>
           {iconButton("Edit", <Pencil className="w-4 h-4" />, () => {
             setEditForm({
               title: test.title, description: test.description || "", duration: test.duration, maxAttempts: test.maxAttempts,
@@ -199,6 +209,7 @@ export default function McqTestDetailPage() {
             });
             setEditInfoOpen(true);
           }, "outline", "button-edit-test-info")}
+          </>}
           {canDelete && (
             <AlertDialog>
               <AlertDialogTrigger asChild><Button variant="outline" size="sm" data-testid="button-delete-test"><Trash2 className="w-4 h-4 text-destructive" /></Button></AlertDialogTrigger>
@@ -245,7 +256,7 @@ export default function McqTestDetailPage() {
         </Card>
       )}
 
-      {isDraft && (
+      {isDraft && canEdit && (
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between flex-wrap gap-3">
@@ -267,8 +278,8 @@ export default function McqTestDetailPage() {
         <h2 className="text-lg font-semibold text-foreground">Questions ({questionCount})</h2>
         {isDraft && (
           <div className="flex gap-2 flex-wrap">
-            <Button variant="secondary" onClick={() => setBankOpen(true)} data-testid="button-add-from-bank"><BookOpen className="w-4 h-4 mr-2" />Add from Bank</Button>
-            <Button onClick={() => { setEditingQuestion(null); setQuestionDialogOpen(true); }} data-testid="button-add-question"><Plus className="w-4 h-4 mr-2" />Add Question</Button>
+            {canEdit && <Button variant="secondary" onClick={() => setBankOpen(true)} data-testid="button-add-from-bank"><BookOpen className="w-4 h-4 mr-2" />Add from Bank</Button>}
+            {canEdit && <Button onClick={() => { setEditingQuestion(null); setQuestionDialogOpen(true); }} data-testid="button-add-question"><Plus className="w-4 h-4 mr-2" />Add Question</Button>}
           </div>
         )}
       </div>
@@ -313,8 +324,8 @@ export default function McqTestDetailPage() {
                       </div>
                     </div>
                     <div className="flex gap-1 shrink-0">
-                      <Button size="icon" variant="ghost" onClick={() => { setEditingQuestion(q); setQuestionDialogOpen(true); }} data-testid={`button-edit-question-${q._id}`}><Pencil className="w-3.5 h-3.5" /></Button>
-                      {isDraft && (
+                      {canEdit && <Button size="icon" variant="ghost" onClick={() => { setEditingQuestion(q); setQuestionDialogOpen(true); }} data-testid={`button-edit-question-${q._id}`}><Pencil className="w-3.5 h-3.5" /></Button>}
+                      {isDraft && canEdit && (
                         <AlertDialog>
                           <AlertDialogTrigger asChild><Button size="icon" variant="ghost" data-testid={`button-remove-question-${q._id}`}><Trash2 className="w-3.5 h-3.5 text-destructive" /></Button></AlertDialogTrigger>
                           <AlertDialogContent>
@@ -420,7 +431,8 @@ export default function McqTestDetailPage() {
 
       <AssignStudentsDialog testId={id} open={assignOpen} onOpenChange={setAssignOpen} mode={assignMode} />
       <ManageAssignmentsDialog testId={id} open={manageOpen} onOpenChange={setManageOpen} />
-      {isAdmin && <ShareTestDialog testId={id} open={shareOpen} onOpenChange={setShareOpen} creatorId={test.createdBy} />}
+      {canShare && <ShareTestDialog testId={id} open={shareOpen} onOpenChange={setShareOpen} title={test.title} />}
+      {historyOpen && <VersionHistoryDialog url={`/api/mcq/tests/${id}/history`} title={test.title} onClose={() => setHistoryOpen(false)} />}
     </div>
   );
 }

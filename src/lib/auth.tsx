@@ -14,7 +14,12 @@ interface User {
   email: string;
   firstName: string;
   lastName: string;
+  // The role the person is acting in now; roles lists every role the account holds.
   role: string;
+  roles?: string[];
+  mainRole?: string;
+  activeRole?: string;
+  extraRoles?: string[];
   organizationId?: any;
   isActive: boolean;
   mustChangePassword?: boolean;
@@ -33,6 +38,8 @@ interface AuthContextType {
   // Adopts a replacement token (issued after a password change, which ends
   // every other session) without logging the user out.
   replaceToken: (newToken: string) => void;
+  // Act in another role the account holds: same account, new token, fresh data.
+  switchRole: (role: string) => Promise<void>;
   isLoading: boolean;
   mustChangePassword: boolean;
   clearMustChangePassword: () => void;
@@ -162,6 +169,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken(newToken);
   }, []);
 
+  const switchRole = async (role: string) => {
+    if (!token) return;
+    const res = await apiFetch("/api/auth/active-role", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ role }),
+    });
+    const data = await safeJson<{ token: string; user: User; message?: string }>(res);
+    if (!res.ok) throw new Error(data.message || "Couldn't switch role");
+    localStorage.setItem("token", data.token);
+    queryClient.clear();
+    setToken(data.token);
+    setUser(data.user);
+    window.history.replaceState(null, "", "/");
+  };
+
   const clearMustChangePassword = () => {
     setMustChangePassword(false);
   };
@@ -209,7 +232,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [token, fetchUser]);
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, refreshUser, replaceToken, isLoading, mustChangePassword, clearMustChangePassword, isImpersonating, impersonate, exitImpersonation, impersonatedOrgName }}>
+    <AuthContext.Provider value={{ user, token, login, logout, refreshUser, replaceToken, switchRole, isLoading, mustChangePassword, clearMustChangePassword, isImpersonating, impersonate, exitImpersonation, impersonatedOrgName }}>
       {children}
     </AuthContext.Provider>
   );

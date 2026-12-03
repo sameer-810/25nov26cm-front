@@ -20,6 +20,9 @@ export const hasTool = (user: AcademyUser | null | undefined, tool: Tool): boole
   user?.role === "org_admin" || (user?.permissions ? user.permissions[tool] === true : user?.toolAccess?.[tool] === true);
 
 // The read-only member directory (and, for managers and teachers, managing their people).
+// Shared with me: colleagues' lectures and MCQs, in academies; never for students.
+export const canSeeShared = (user: AcademyUser | null | undefined): boolean =>
+  !!user && !["student", "superadmin"].includes(user.role) && user.organizationId?.type === "academy";
 export const canSeeMembers = (user: AcademyUser | null | undefined): boolean =>
   user?.role === "org_admin" || (user?.role !== "superadmin" && user?.permissions?.members === true);
 // Tickets are compulsory for every member of an organization; the server decides which tickets each person sees.

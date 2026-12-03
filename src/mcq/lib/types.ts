@@ -30,6 +30,10 @@ export interface McqQuestion {
   marks: number;
   negativeMarks: number;
   createdAt: string;
+  // Bumped on every edit; sent back so a colleague's newer save isn't overwritten.
+  version?: number;
+  // In the question bank: yours (or you're the admin), or shared with you to edit or to view.
+  access?: "owner" | "edit" | "view";
 }
 
 export interface QuestionPayload {
@@ -74,6 +78,9 @@ export interface McqTestQuestion {
 
 export interface McqTestDetail extends Omit<McqTest, "questionCount"> {
   questions: McqTestQuestion[];
+  // How the signed-in person may use it: their own, as admin, or shared to edit or to view.
+  myAccess?: "owner" | "admin" | "edit" | "view";
+  version?: number;
 }
 
 export interface Paged<T> {

@@ -9,7 +9,9 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Plus, BookOpen, Trash2, Pencil, Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, BookOpen, Trash2, Pencil, Search, ChevronLeft, ChevronRight, Share2, History } from "lucide-react";
+import ShareDialog from "@/components/sharing/ShareDialog";
+import VersionHistoryDialog from "@/mcq/components/VersionHistoryDialog";
 import { useMcqApi } from "@/mcq/lib/api";
 import type { McqQuestion, QuestionPayload } from "@/mcq/lib/types";
 import QuestionFormDialog from "@/mcq/components/QuestionFormDialog";
@@ -22,6 +24,8 @@ export default function McqQuestionsPage() {
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<McqQuestion | null>(null);
+  const [sharing, setSharing] = useState<McqQuestion | null>(null);
+  const [history, setHistory] = useState<McqQuestion | null>(null);
   const [subject, setSubject] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -42,13 +46,13 @@ export default function McqQuestionsPage() {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["/api/mcq/questions"] });
 
   const save = useMutation({
-    mutationFn: (payload: QuestionPayload) => (editing ? api.patch(`/api/mcq/questions/${editing._id}`, payload) : api.post("/api/mcq/questions", payload)),
+    mutationFn: (payload: QuestionPayload) => (editing ? api.patch(`/api/mcq/questions/${editing._id}`, { ...payload, version: editing.version ?? 0 }) : api.post("/api/mcq/questions", payload)),
     onSuccess: () => {
       invalidate();
       setDialogOpen(false);
       toast({ title: editing ? "Question updated" : "Question created" });
     },
-    onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+    onError: (err: Error) => { invalidate(); toast({ title: "Error", description: err.message, variant: "destructive" }); },
   });
 
   const bulkSave = useMutation({
@@ -120,6 +124,7 @@ export default function McqQuestionsPage() {
                       <Badge variant="secondary" className="bg-muted text-muted-foreground">{q.topic}</Badge>
                       <span className="text-xs text-muted-foreground">{q.marks} marks</span>
                       {q.negativeMarks > 0 && <span className="text-xs text-destructive">-{q.negativeMarks}</span>}
+                      {q.access && q.access !== "owner" && <Badge variant="outline" data-testid={`badge-shared-${q._id}`}>Shared with you · {q.access === "edit" ? "can edit" : "view only"}</Badge>}
                     </div>
                     <p className="text-sm font-medium text-foreground" data-testid={`text-question-${q._id}`}>{(page - 1) * PAGE_SIZE + idx + 1}. {q.questionText}</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -131,7 +136,10 @@ export default function McqQuestionsPage() {
                     </div>
                   </div>
                   <div className="flex gap-1 shrink-0">
-                    <Button size="icon" variant="ghost" onClick={() => { setEditing(q); setDialogOpen(true); }} data-testid={`button-edit-question-${q._id}`}><Pencil className="w-3.5 h-3.5" /></Button>
+                    <Button size="icon" variant="ghost" aria-label="Version history" onClick={() => setHistory(q)} data-testid={`button-history-question-${q._id}`}><History className="w-3.5 h-3.5" /></Button>
+                    {q.access !== "view" && <Button size="icon" variant="ghost" aria-label="Edit question" onClick={() => { setEditing(q); setDialogOpen(true); }} data-testid={`button-edit-question-${q._id}`}><Pencil className="w-3.5 h-3.5" /></Button>}
+                    {(q.access ?? "owner") === "owner" && <>
+                    <Button size="icon" variant="ghost" aria-label="Share question" onClick={() => setSharing(q)} data-testid={`button-share-question-${q._id}`}><Share2 className="w-3.5 h-3.5" /></Button>
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
                         <Button size="icon" variant="ghost" data-testid={`button-delete-question-${q._id}`}><Trash2 className="w-3.5 h-3.5 text-destructive" /></Button>
@@ -147,6 +155,7 @@ export default function McqQuestionsPage() {
                         </AlertDialogFooter>
                       </AlertDialogContent>
                     </AlertDialog>
+                    </>}
                   </div>
                 </div>
               </CardContent>
@@ -171,6 +180,19 @@ export default function McqQuestionsPage() {
           </CardContent>
         </Card>
       )}
+      {sharing && (
+        <ShareDialog
+          title={sharing.questionText.slice(0, 60)}
+          description="Pick colleagues who use MCQ. With Can edit they can change it; you keep ownership and every change is kept in its history."
+          recipientsUrl="/api/mcq/tests/share-recipients"
+          sharesUrl={`/api/mcq/questions/${sharing._id}/shares`}
+          permissions={["view", "edit"]}
+          share={(recipientIds, permission) => api.post(`/api/mcq/questions/${sharing._id}/shares`, { recipientIds, permission })}
+          revoke={(id) => api.delete(`/api/mcq/questions/${sharing._id}/shares/${id}`)}
+          onClose={() => setSharing(null)}
+        />
+      )}
+      {history && <VersionHistoryDialog url={`/api/mcq/questions/${history._id}/history`} title={history.questionText} onClose={() => setHistory(null)} />}
     </div>
   );
 }

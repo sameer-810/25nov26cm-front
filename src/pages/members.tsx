@@ -22,6 +22,7 @@ import { usePersonAccess } from "@/components/members/usePersonAccess";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import AccessSwitches, { type AccessItem } from "@/components/members/AccessSwitches";
 import { MemberRolesField, type AssignableRole } from "@/components/members/MemberRolesField";
+import { ExtraRolesField } from "@/components/members/ExtraRolesField";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import ImportMembersDialog from "@/components/members/ImportMembersDialog";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -87,6 +88,7 @@ export default function MembersPage() {
     studentWhatsapp: "", parentWhatsapp: "",
     assignedSchedules: [] as string[],
     roleIds: [] as string[],
+    extraRoles: [] as string[],
   });
 
   const { data: members, isLoading, isError: membersError, refetch: refetchMembers } = useQuery({
@@ -343,6 +345,7 @@ export default function MembersPage() {
       location: member.location || "",
       role: roleValue,
       roleIds: (member.roleIds || []).map(String),
+      extraRoles: member.extraRoles || [],
       password: "",
       biometricId: member.biometricId || "",
       managerId: member.managerId ? String(member.managerId._id || member.managerId) : "",
@@ -600,7 +603,7 @@ export default function MembersPage() {
         </div>
         <div className="flex items-center gap-2 flex-wrap">
         {(user?.organizationId as { type?: string } | undefined)?.type === "academy" && isMcqStaff(user) && <AddExternalUserDialog />}
-        {user?.role === "org_admin" && <><ImportMembersDialog /><ImportMembersDialog kind="students" /></>}
+        {user?.role === "org_admin" && <><ImportMembersDialog /><ImportMembersDialog kind="update" /><ImportMembersDialog kind="students" /></>}
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogTrigger asChild>
             <Button data-testid="button-create-member">
@@ -948,6 +951,7 @@ export default function MembersPage() {
               // Roles are sent only when they changed; the switches belong to the current roles, so after
               // a role change they are recalculated and adjusted on the next edit.
               if (user?.role !== "org_admin" || !rolesChanged) delete data.roleIds;
+              if (user?.role !== "org_admin" || [...data.extraRoles].sort().join() === [...(selectedMember.extraRoles || [])].sort().join()) delete data.extraRoles;
               if (editsAccess && !roleChanged && !rolesChanged && editAccess.dirty) data.access = editAccess.value;
               updateUser.mutate({ id: selectedMember._id, data });
             }
@@ -1056,6 +1060,9 @@ export default function MembersPage() {
             )}
             {editsAccess && assignableRoles.length > 0 && (
               <MemberRolesField roles={assignableRoles} value={editForm.roleIds || []} onChange={(roleIds) => setEditForm({ ...editForm, roleIds })} disabled={updateUser.isPending} />
+            )}
+            {user?.role === "org_admin" && selectedMember?._id !== user._id && (
+              <ExtraRolesField mainRole={getRoleName(editForm.role)} value={editForm.extraRoles} onChange={(extraRoles) => setEditForm({ ...editForm, extraRoles })} disabled={updateUser.isPending} />
             )}
             {editsAccess && (
               <Collapsible className="rounded-md border" data-testid="edit-access-management">

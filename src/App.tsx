@@ -10,7 +10,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { getInitials } from "@/lib/utils";
 import { hasMcqAccess } from "@/mcq/lib/roles";
-import { canSeeMembers, canUseAcademy, canUseAcademyPage, canUseCrm, canUseProgress, canUseTickets, canUseTimeTracking, featureOn, memberHasAttendance, permitted } from "@/academy/lib/academy";
+import { canSeeMembers, canSeeShared, canUseAcademy, canUseAcademyPage, canUseCrm, canUseProgress, canUseTickets, canUseTimeTracking, featureOn, memberHasAttendance, permitted } from "@/academy/lib/academy";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +38,7 @@ const McqRouter = lazy(() => import("@/mcq/McqRouter"));
 const McqExternalTestPage = lazy(() => import("@/mcq/pages/McqExternalTestPage"));
 const TicketsRouter = lazy(() => import("@/tickets/TicketsRouter"));
 const EnquiriesPage = lazy(() => import("@/academy/pages/EnquiriesPage"));
+const SharedPage = lazy(() => import("@/pages/shared"));
 const AdmissionsPage = lazy(() => import("@/academy/pages/AdmissionsPage"));
 const FeesPage = lazy(() => import("@/academy/pages/FeesPage"));
 const LecturesPage = lazy(() => import("@/academy/pages/LecturesPage"));
@@ -281,6 +282,11 @@ function AuthenticatedRouter() {
           </Route>
         )}
         {permitted(user, "chat") && <Route path="/chat" component={ChatPage} />}
+        {canSeeShared(user) && (
+          <Route path="/shared">
+            <Suspense fallback={<McqFallback />}><SharedPage /></Suspense>
+          </Route>
+        )}
         {user.permissions?.performanceReports === true && (
           <Route path="/reports">
             <Suspense fallback={<McqFallback />}><ReportsPage /></Suspense>
@@ -339,6 +345,11 @@ function AuthenticatedRouter() {
       )}
       {user?.role !== "superadmin" && (
         <Route path="/documents" component={DocumentsPage} />
+      )}
+      {canSeeShared(user) && (
+        <Route path="/shared">
+          <Suspense fallback={<McqFallback />}><SharedPage /></Suspense>
+        </Route>
       )}
       {user?.role === "org_admin" && (
         <Route path="/roles-permissions" component={RolesPermissionsPage} />

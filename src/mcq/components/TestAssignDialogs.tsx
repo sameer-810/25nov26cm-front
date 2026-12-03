@@ -1,19 +1,18 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
-import { useAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Users, Home, Camera, Loader2, UserMinus, Share2, X } from "lucide-react";
+import { Users, Home, Camera, Loader2, UserMinus } from "lucide-react";
+import ShareDialog from "@/components/sharing/ShareDialog";
 import { useMcqApi } from "@/mcq/lib/api";
-import { MCQ_TAKER_ROLES, isMcqAdmin } from "@/mcq/lib/roles";
-import { userName, type McqAssignment, type McqShare, type OrgUser } from "@/mcq/lib/types";
+import { MCQ_TAKER_ROLES } from "@/mcq/lib/roles";
+import { userName, type McqAssignment, type OrgUser } from "@/mcq/lib/types";
 
 // Existing app endpoint: returns the organization's users (teachers only see
 // the students assigned to them).
@@ -178,79 +177,22 @@ export function ManageAssignmentsDialog({ testId, open, onOpenChange }: BaseProp
   );
 }
 
-export function ShareTestDialog({ testId, open, onOpenChange, creatorId }: BaseProps & { creatorId?: string }) {
+// Internal collaboration: the owner or an admin shares the test with colleagues who use MCQ.
+// "Can edit" lets them work on it like the owner (questions, settings, assigning students);
+// "Can view" lets them read it and follow results. Students are never listed (they get assignments).
+export function ShareTestDialog({ testId, open, onOpenChange, title }: BaseProps & { title: string }) {
   const api = useMcqApi();
-  const { toast } = useToast();
-  const { user } = useAuth();
-  const [teacherId, setTeacherId] = useState<string>("");
-  const { data: users } = useOrgUsers(open && isMcqAdmin(user?.role));
-
-  const { data: shares } = useQuery({
-    queryKey: ["/api/mcq/tests", testId, "shares"],
-    queryFn: () => api.get<McqShare[]>(`/api/mcq/tests/${testId}/shares`),
-    enabled: !!testId && open,
-  });
-
-  const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: ["/api/mcq/tests", testId, "shares"] });
-    queryClient.invalidateQueries({ queryKey: ["/api/mcq/tests"] });
-  };
-
-  const share = useMutation({
-    mutationFn: () => api.post(`/api/mcq/tests/${testId}/share`, { teacherId }),
-    onSuccess: () => { refresh(); setTeacherId(""); toast({ title: "Test shared successfully" }); },
-    onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
-  });
-  const unshare = useMutation({
-    mutationFn: (id: string) => api.post(`/api/mcq/tests/${testId}/unshare`, { teacherId: id }),
-    onSuccess: () => { refresh(); toast({ title: "Teacher removed from shared list" }); },
-    onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
-  });
-
-  const sharedIds = new Set((shares || []).map((s) => s.teacherId));
-  const teachers = (users || []).filter((u) => ["teacher", "manager"].includes(u.role) && u.isActive && u._id !== creatorId && !sharedIds.has(u._id));
-
+  if (!open) return null;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Share2 className="w-5 h-5" />Share Test with Teacher</DialogTitle>
-          <DialogDescription>Share this test with another teacher. The original creator remains unchanged, and the shared teacher can view and manage the test.</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <Label>Select Teacher</Label>
-            <div className="flex gap-2">
-              <Select value={teacherId} onValueChange={setTeacherId}>
-                <SelectTrigger data-testid="select-share-teacher"><SelectValue placeholder="Choose a teacher" /></SelectTrigger>
-                <SelectContent>
-                  {teachers.map((t) => <SelectItem key={t._id} value={t._id}>{userName(t)} ({t.email})</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Button disabled={!teacherId || share.isPending} onClick={() => share.mutate()} data-testid="button-confirm-share">
-                {share.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Share2 className="w-4 h-4" />}
-              </Button>
-            </div>
-            {teachers.length === 0 && <p className="text-xs text-muted-foreground">No more teachers available to share with.</p>}
-          </div>
-          {shares && shares.length > 0 && (
-            <div className="space-y-2">
-              <Label>Currently Shared With</Label>
-              {shares.map((s) => (
-                <div key={s._id} className="flex items-center justify-between p-2 rounded-md border bg-muted/30">
-                  <div>
-                    <p className="text-sm font-medium" data-testid={`text-shared-teacher-${s.teacherId}`}>{s.teacherName}</p>
-                    <p className="text-xs text-muted-foreground">{s.teacherEmail}</p>
-                  </div>
-                  <Button size="sm" variant="ghost" disabled={unshare.isPending} onClick={() => unshare.mutate(s.teacherId)} data-testid={`button-unshare-${s.teacherId}`}>
-                    <X className="w-4 h-4 text-destructive" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+    <ShareDialog
+      title={title}
+      description="Pick colleagues who use MCQ. You can change their access or remove it any time."
+      recipientsUrl="/api/mcq/tests/share-recipients"
+      sharesUrl={`/api/mcq/tests/${testId}/shares`}
+      permissions={["edit", "view"]}
+      share={(recipientIds, permission) => api.post(`/api/mcq/tests/${testId}/share`, { recipientIds, permission })}
+      revoke={(id) => api.post(`/api/mcq/tests/${testId}/unshare`, { teacherId: id })}
+      onClose={() => onOpenChange(false)}
+    />
   );
 }

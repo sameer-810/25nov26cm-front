@@ -19,6 +19,11 @@ import { hoursOf, profilePdf, type MemberProfile } from "@/lib/memberProfile";
 import { canUseAcademy, canUseProgress } from "@/academy/lib/academy";
 import StudentFees from "@/academy/components/StudentFees";
 import StudentLectureSection from "@/academy/components/StudentLectureSection";
+import { ProfileDetails } from "@/components/members/ProfileDetails";
+import { LEAVE_TYPE_LABELS } from "@/lib/leave";
+
+const ROLE_NAMES: Record<string, string> = { org_admin: "Admin", manager: "Manager", teacher: "Teacher", employee: "Employee", member: "Member", student: "Student" };
+const roleLabel = (role: string) => ROLE_NAMES[role] || role;
 
 const Stat = ({ label, value, testId }: { label: string; value: string | number; testId?: string }) => (
   <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="text-lg font-semibold" data-testid={testId}>{value}</p></div>
@@ -71,7 +76,7 @@ export default function MemberProfilePage() {
             <h1 className="text-xl font-bold" data-testid="text-profile-name">{m.firstName} {m.lastName}</h1>
             <p className="text-sm text-muted-foreground break-all">@{m.username}{m.userId ? ` · ID ${m.userId}` : ""}{m.email ? ` · ${m.email}` : ""}{m.phone ? ` · ${m.phone}` : ""}</p>
             <div className="flex gap-2 mt-1 flex-wrap items-center">
-              <Badge variant="secondary" className="capitalize">{m.role.replace("_", " ")}</Badge>
+              {[m.role, ...(m.extraRoles || [])].map((r) => <Badge key={r} variant="secondary" data-testid={`badge-role-${r}`}>{roleLabel(r)}</Badge>)}
               <Badge variant={m.isActive ? "outline" : "destructive"}>{m.isActive ? "Active" : "Inactive"}</Badge>
               <span className="text-xs text-muted-foreground">{m.organizationId?.name} · joined {new Date(m.createdAt).toLocaleDateString()}</span>
             </div>
@@ -88,7 +93,20 @@ export default function MemberProfilePage() {
         </CardContent>
       </Card>
 
+      {m.role !== "student" && (
+        <ProfileDetails member={m} roleLabel={roleLabel} canEdit={user?.role === "org_admin" || (user?.role === "manager" && m.role === "employee")} />
+      )}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        {s.leave && (
+          <Section title="Leave" testId="section-leave">
+            <div className="grid grid-cols-2 gap-2"><Stat label="Approved days" value={s.leave.approvedDays} /><Stat label="Pending requests" value={s.leave.pending} /></div>
+            {!!s.leave.leaves.length && (
+              <ul className="text-sm divide-y max-h-48 overflow-y-auto">
+                {s.leave.leaves.map((l) => <li key={l._id} className="py-1 flex justify-between gap-2"><span>{LEAVE_TYPE_LABELS[l.leaveType] || l.leaveType} · {l.startDate}{l.endDate !== l.startDate ? ` to ${l.endDate}` : ""}{l.isHalfDay ? " (half day)" : ""}</span><Badge variant={l.status === "approved" ? "secondary" : "outline"} className="capitalize">{l.status}</Badge></li>)}
+              </ul>
+            )}
+          </Section>
+        )}
         {s.timeTracking && (
           <Section title="Time Tracking" testId="section-time">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

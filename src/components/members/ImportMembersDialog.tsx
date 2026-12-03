@@ -48,9 +48,32 @@ const STUDENT_FIELDS: FieldSpec[] = [
   { key: "email", label: "Email", guesses: ["email", "e-mail", "email address", "mail"] },
   { key: "education", label: "Current education", guesses: ["education", "current education", "qualification"] },
 ];
+// Update mode: find each person by User ID, email or phone and fill in only the cells that have
+// something in them. Names, usernames, emails and roles are never changed this way.
+const UPDATE_FIELDS: FieldSpec[] = [
+  { ...USER_ID, label: "User ID (to find the person)" },
+  { key: "email", label: "Email (to find the person)", guesses: ["email", "e-mail", "email address", "mail"] },
+  { key: "phone", label: "Phone (to find the person; also saved)", guesses: ["phone", "mobile", "phone number", "contact"] },
+  { key: "firstName", label: "First name", guesses: ["first name", "firstname", "given name"] },
+  { key: "lastName", label: "Last name", guesses: ["last name", "lastname", "surname"] },
+  { key: "position", label: "Position", guesses: ["position", "designation", "job title"] },
+  { key: "department", label: "Department", guesses: ["department", "dept"] },
+  { key: "dateOfBirth", label: "Date of birth", guesses: ["date of birth", "dob", "birth date", "birthday"] },
+  { key: "gender", label: "Gender", guesses: ["gender", "sex"] },
+  { key: "address", label: "Address", guesses: ["address", "home address", "residential address"] },
+  { key: "alternatePhone", label: "Alternate phone", guesses: ["alternate phone", "alternate number", "other phone"] },
+  { key: "emergencyContactName", label: "Emergency contact name", guesses: ["emergency contact", "emergency contact name"] },
+  { key: "emergencyContactPhone", label: "Emergency contact phone", guesses: ["emergency phone", "emergency contact phone", "emergency number"] },
+  { key: "joiningDate", label: "Joining date", guesses: ["joining date", "date of joining", "doj", "join date"] },
+  { key: "employmentType", label: "Employment type (Full time / Part time / Contract / Intern / Consultant)", guesses: ["employment type", "type of employment", "employment"] },
+  { key: "education", label: "Education", guesses: ["education", "qualification"] },
+  { key: "biometricId", label: "Biometric ID", guesses: ["biometric id", "biometric", "fingerprint id"] },
+  { key: "status", label: "Status (Active / Inactive)", guesses: ["status", "account status"] },
+];
+const MATCH_KEYS = ["userId", "email", "phone"];
 const SKIP = "__skip";
 
-const KINDS = {
+const KINDS: Record<string, { fields: FieldSpec[]; endpoint: string; noun: string; button: string; file: string; description: string; sample: Record<string, string | number>; mode?: "update" }> = {
   members: {
     fields: MEMBER_FIELDS, endpoint: "/api/users/import", noun: "Members", button: "Import Excel", file: "member",
     description: "Excel (.xlsx, .xls) or CSV, up to 500 rows. Each row is added with the same rules as Add Member. Rows with no password get a random one: use Reset Password on Members to give them a sign-in.",
@@ -68,10 +91,21 @@ const KINDS = {
       "Joining Date": "2026-01-05", "Due Date": "", "Payment Status": "Partial", contact: "9876543210",
     } as Record<string, string | number>,
   },
+  update: {
+    fields: UPDATE_FIELDS, endpoint: "/api/users/import", noun: "People", button: "Update from Excel", file: "employee-update", mode: "update",
+    description: "Fill in details for people already on Members. Each row is matched by User ID, then email, then phone. Only cells with something in them are saved: an empty cell never clears what a profile already has. Names, usernames, emails and roles are not changed here. You see every change before anything is saved.",
+    sample: {
+      "User ID": "EMP-0001", Email: "", Phone: "", "Date of birth": "1994-05-20", Gender: "", Address: "12 MG Road, Pune",
+      "Emergency contact name": "", "Emergency contact phone": "", "Joining date": "2024-07-01", "Employment type": "Full time", Department: "",
+    },
+  },
 };
 
 interface Report {
-  total: number; valid: number; created: number; invoices?: number;
+  total: number; valid: number; created?: number; invoices?: number;
+  updated?: number; unchanged?: number;
+  changes?: { row: number; name: string; matchedBy: string; fields: string[] }[];
+  unmatched?: { row: number; name: string; reason: string }[];
   duplicates: { row: number; name: string; reason: string }[];
   failed: { row: number; name: string; message: string }[];
 }
@@ -87,8 +121,9 @@ async function saveSheet(rows: Record<string, string | number>[], fileName: stri
 // here, the server checks every row without saving (the preview), then creates each one through
 // the same rules as Add Member. Passwords never come back; leave the column empty and use
 // Reset Password on Members to give someone a sign-in.
-export default function ImportMembersDialog({ kind = "members" }: { kind?: keyof typeof KINDS }) {
-  const { fields: FIELDS, endpoint, noun, button, file: filePrefix, description, sample } = KINDS[kind];
+export default function ImportMembersDialog({ kind = "members" }: { kind?: "members" | "students" | "update" }) {
+  const { fields: FIELDS, endpoint, noun, button, file: filePrefix, description, sample, mode } = KINDS[kind];
+  const labelOf = (key: string) => FIELDS.find((f) => f.key === key)?.label.replace(/ \(.*\)$/, "") || key;
   const api = useMcqApi();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
@@ -122,15 +157,18 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: keyof
   const mappedFields = FIELDS.filter((f) => map[f.key] && map[f.key] !== SKIP);
   const mapped = () => sheet.map((r) => Object.fromEntries(mappedFields.map((f) => [f.key, r[map[f.key]] || ""])));
   const unmappedRequired = FIELDS.filter((f) => f.required && !mappedFields.includes(f));
-  const ready = !!sheet.length && !unmappedRequired.length;
+  const noMatchColumn = mode === "update" && !mappedFields.some((f) => MATCH_KEYS.includes(f.key));
+  const ready = !!sheet.length && !unmappedRequired.length && !noMatchColumn;
 
   const run = useMutation({
-    mutationFn: (dryRun: boolean) => api.post<Report>(endpoint, { rows: mapped(), dryRun }),
+    mutationFn: (dryRun: boolean) => api.post<Report>(endpoint, { rows: mapped(), dryRun, ...(mode ? { mode } : {}) }),
     onSuccess: (report, dryRun) => {
       if (dryRun) { setPreview(report); return; }
       setDone(report);
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
       queryClient.invalidateQueries({ queryKey: ["/api/policy"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/members"] });
+      if (mode === "update") { toast({ title: `${report.updated} people updated`, description: `${report.unmatched?.length || 0} not found, ${report.duplicates.length} duplicates, ${report.failed.length} had problems` }); return; }
       toast({ title: `${report.created} ${noun.toLowerCase()} added`, description: `${report.invoices ? `${report.invoices} fee invoices, ` : ""}${report.duplicates.length} already exist, ${report.failed.length} had problems` });
     },
     onError: (err: Error) => toast({ title: "Import failed", description: err.message, variant: "destructive" }),
@@ -145,7 +183,11 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: keyof
 
   // The rows that weren't imported, as they were in the file, with the reason. Passwords are left out.
   const downloadProblems = (report: Report) => {
-    const reasons = new Map<number, string>([...report.failed.map((f) => [f.row, f.message] as const), ...report.duplicates.map((d) => [d.row, `Duplicate: ${d.reason}`] as const)]);
+    const reasons = new Map<number, string>([
+      ...report.failed.map((f) => [f.row, f.message] as const),
+      ...report.duplicates.map((d) => [d.row, `Duplicate: ${d.reason}`] as const),
+      ...(report.unmatched || []).map((u) => [u.row, `Not found: ${u.reason}`] as const),
+    ]);
     const passwordColumn = map.password && map.password !== SKIP ? map.password : "";
     const rows = [...reasons.keys()].sort((a, b) => a - b).map((row) => {
       const { [passwordColumn]: _password, ...original } = sheet[row - 2] || {};
@@ -190,6 +232,7 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: keyof
                 ))}
               </div>
               {!!unmappedRequired.length && <p className="text-sm text-destructive" data-testid="text-members-map-missing">Choose a column for: {unmappedRequired.map((f) => f.label).join(", ")}</p>}
+              {noMatchColumn && <p className="text-sm text-destructive" data-testid="text-members-map-missing">Choose a column for User ID, email or phone, so each row can be matched to a person.</p>}
               <div className="overflow-x-auto rounded-md border">
                 <table className="w-full text-xs min-w-[520px]" data-testid="table-members-sample">
                   <thead><tr className="bg-muted/50">{mappedFields.map((f) => <th key={f.key} className="text-left p-2">{f.label}</th>)}</tr></thead>
@@ -201,7 +244,7 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: keyof
               {!done && (
                 <div className="flex gap-2 flex-wrap">
                   <Button variant="outline" disabled={!ready || run.isPending} onClick={() => run.mutate(true)} data-testid="button-members-check">{run.isPending && !preview ? "Checking rows…" : "Check Again"}</Button>
-                  <Button disabled={!preview || !preview.valid || run.isPending} onClick={() => run.mutate(false)} data-testid="button-members-import">Import {preview ? preview.valid : ""} {noun}</Button>
+                  <Button disabled={!preview || !preview.valid || run.isPending} onClick={() => run.mutate(false)} data-testid="button-members-import">{mode === "update" ? `Save ${preview?.changes?.length ?? ""} changes` : `Import ${preview ? preview.valid : ""} ${noun}`}</Button>
                   {preview && !preview.valid && <p className="text-xs text-destructive self-center" data-testid="text-members-none-valid">No row can be imported yet: see the problems below.</p>}
                 </div>
               )}
@@ -211,11 +254,25 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: keyof
             <div className="space-y-2 rounded-md border p-3" data-testid="members-import-report">
               <div className="flex gap-2 flex-wrap text-sm">
                 <Badge variant="outline">{report.total} rows</Badge>
-                {done ? <Badge>{done.created} imported{done.invoices ? `, ${done.invoices} fee invoices` : ""}</Badge> : <Badge variant="secondary">{report.valid} valid</Badge>}
+                {mode === "update"
+                  ? (done ? <Badge>{done.updated} updated</Badge> : <Badge variant="secondary">{report.changes?.length || 0} to update</Badge>)
+                  : done ? <Badge>{done.created} imported{done.invoices ? `, ${done.invoices} fee invoices` : ""}</Badge> : <Badge variant="secondary">{report.valid} valid</Badge>}
+                {mode === "update" && <Badge variant="outline">{report.unchanged || 0} already up to date</Badge>}
+                {mode === "update" && <Badge variant={report.unmatched?.length ? "destructive" : "outline"}>{report.unmatched?.length || 0} not found</Badge>}
                 <Badge variant="outline">{report.duplicates.length} duplicates</Badge>
                 <Badge variant={report.failed.length ? "destructive" : "outline"}>{report.failed.length} invalid</Badge>
-                {done && done.valid > done.created && <Badge variant="destructive">{done.valid - done.created} failed</Badge>}
+                {done && mode !== "update" && done.valid > (done.created || 0) && <Badge variant="destructive">{done.valid - (done.created || 0)} failed</Badge>}
               </div>
+              {!!report.changes?.length && (
+                <ul className="text-xs max-h-40 overflow-y-auto space-y-0.5" data-testid="list-members-changes">
+                  {report.changes.map((c) => <li key={c.row}>Row {c.row}: {c.name} (found by {c.matchedBy === "userId" ? "User ID" : c.matchedBy}) · {c.fields.map(labelOf).join(", ")}</li>)}
+                </ul>
+              )}
+              {!!report.unmatched?.length && (
+                <ul className="text-xs text-destructive max-h-32 overflow-y-auto space-y-0.5" data-testid="list-members-unmatched">
+                  {report.unmatched.map((u) => <li key={u.row}>Row {u.row}{u.name ? ` (${u.name})` : ""}: {u.reason}</li>)}
+                </ul>
+              )}
               {!!report.failed.length && (
                 <ul className="text-xs text-destructive max-h-40 overflow-y-auto space-y-0.5" data-testid="list-members-failed">
                   {report.failed.map((f) => <li key={f.row}>Row {f.row}{f.name ? ` (${f.name})` : ""}: {f.message}</li>)}
@@ -226,7 +283,7 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: keyof
                   {report.duplicates.map((d) => <li key={d.row}>Row {d.row}{d.name ? ` (${d.name})` : ""}: {d.reason}</li>)}
                 </ul>
               )}
-              {!!(report.failed.length || report.duplicates.length) && (
+              {!!(report.failed.length || report.duplicates.length || report.unmatched?.length) && (
                 <div className="flex gap-2 flex-wrap">
                   <Button size="sm" variant="outline" onClick={() => downloadProblems(report)} data-testid="button-members-problems"><Download className="w-4 h-4 mr-2" />Download problem rows</Button>
                   {!done && <p className="text-xs text-muted-foreground self-center">Fix them in the file and choose it again, or import the valid rows now.</p>}
