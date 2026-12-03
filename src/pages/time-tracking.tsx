@@ -18,7 +18,7 @@ import { getCurrentCoordinates, isLocationRequired } from "@/lib/geolocation";
 import ManualEntryDialog from "@/components/time/ManualEntryDialog";
 import ApprovalsPanel from "@/components/time/ApprovalsPanel";
 import { EntryHistory, StatusBadge, statusOf } from "@/components/time/EntryStatus";
-import { BreakButton, BreakRow, formatClock, useBreaks, type TimeBreakRow } from "@/components/time/Breaks";
+import { ActivityState, BreakButton, BreakRow, formatClock, useBreaks, type TimeBreakRow } from "@/components/time/Breaks";
 import { LectureButton, LectureRow, useLectures, type TimeLectureRow } from "@/components/time/Lectures";
 import TimeSummaryCards from "@/components/time/TimeSummaryCards";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
@@ -353,6 +353,7 @@ export default function TimeTrackingPage() {
         <Card className={isTimerRunning ? "border-primary shadow-md" : ""}>
           <CardContent className="p-5">
             <div className="space-y-4">
+              <ActivityState state={isTimerRunning ? "working" : isOnBreak ? "break" : isInLecture ? "lecture" : "idle"} />
               <div className="flex flex-col lg:flex-row gap-3">
                 <div className="flex-1">
                   <Label className="text-xs text-muted-foreground mb-1 block">Task Name</Label>
@@ -409,6 +410,7 @@ export default function TimeTrackingPage() {
                   )}
                   <BreakButton
                     timerRunning={isTimerRunning}
+                    inLecture={isInLecture}
                     onBreak={isOnBreak}
                     elapsed={onBreak.elapsed}
                     busy={onBreak.toggle.isPending || timerMutation.isPending}

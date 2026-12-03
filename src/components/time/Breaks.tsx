@@ -52,8 +52,10 @@ export function useBreaks({ fromDate, toDate, userId, coords }: { fromDate: stri
   }, [running?.startedAt]);
 
   const toggle = useMutation({
-    mutationFn: async (action: "start" | "stop") => api.post(`/api/timetracking/break/${action}`, action === "start" ? { ...((await coords()) || {}) } : {}),
-    onSuccess: (_d, action) => toast({ title: action === "start" ? "Work saved. Break started." : "Break saved. Start a task when you're back." }),
+    mutationFn: async (action: "start" | "stop") => api.post<{ entry?: unknown } | null>(`/api/timetracking/break/${action}`, action === "start" ? { ...((await coords()) || {}) } : {}),
+    onSuccess: (data, action) => toast({
+      title: action === "stop" ? "Break saved. Start or resume a task when you're back." : data?.entry ? "Task saved. Break started." : "Break started.",
+    }),
     onError: (err: Error) => toast({ title: "Break", description: err.message, variant: "destructive" }),
     // Refresh either way: after a failure the server's state is the truth.
     onSettled: () => ["/api/timetracking/timer", "/api/timetracking/break", "/api/timetracking/breaks", "/api/timetracking", "/api/timetracking/report"]
@@ -66,8 +68,8 @@ export function useBreaks({ fromDate, toDate, userId, coords }: { fromDate: stri
   return { running: running || null, breaks: breaks || [], elapsed, totalMinutes, toggle };
 }
 
-export function BreakButton({ timerRunning, onBreak, elapsed, busy, onStart, onStop }: {
-  timerRunning: boolean; onBreak: boolean; elapsed: number; busy: boolean; onStart: () => void; onStop: () => void;
+export function BreakButton({ timerRunning, inLecture, onBreak, elapsed, busy, onStart, onStop }: {
+  timerRunning: boolean; inLecture: boolean; onBreak: boolean; elapsed: number; busy: boolean; onStart: () => void; onStop: () => void;
 }) {
   if (onBreak) {
     return (
@@ -77,7 +79,7 @@ export function BreakButton({ timerRunning, onBreak, elapsed, busy, onStart, onS
           <span className="font-mono text-sm font-medium text-red-700 dark:text-red-400">{formatClock(elapsed)}</span>
         </div>
         <Button variant="destructive" className="gap-2" onClick={onStop} disabled={busy} data-testid="button-stop-break">
-          <Square className="w-4 h-4" />Stop Break
+          <Square className="w-4 h-4" />End Break
         </Button>
       </>
     );
@@ -87,12 +89,29 @@ export function BreakButton({ timerRunning, onBreak, elapsed, busy, onStart, onS
       variant="outline"
       className="gap-2 border-amber-500/60 text-amber-700 hover:bg-amber-500/10 hover:text-amber-800 dark:text-amber-400"
       onClick={onStart}
-      disabled={!timerRunning || busy}
-      title={timerRunning ? "Save the current task and start a break" : "Start a task first, then take a break"}
+      disabled={inLecture || busy}
+      title={inLecture ? "Stop the lecture first" : timerRunning ? "Save the current task and start a break" : "Start a break"}
       data-testid="button-start-break"
     >
-      <Coffee className="w-4 h-4" />Break
+      <Coffee className="w-4 h-4" />Start Break
     </Button>
+  );
+}
+
+const STATES = {
+  working: { label: "Working", dot: "bg-emerald-500", text: "text-emerald-700 dark:text-emerald-400" },
+  break: { label: "On Break", dot: "bg-red-500", text: "text-red-700 dark:text-red-400" },
+  lecture: { label: "In Lecture", dot: "bg-violet-500", text: "text-violet-700 dark:text-violet-400" },
+  idle: { label: "Idle", dot: "bg-muted-foreground", text: "text-muted-foreground" },
+};
+
+// What the person is doing now. Only one of task, break or lecture runs at a time (the server enforces it).
+export function ActivityState({ state }: { state: keyof typeof STATES }) {
+  const s = STATES[state];
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${s.text}`} role="status" aria-live="polite" data-testid="text-activity-state">
+      <span className={`w-2 h-2 rounded-full ${s.dot}${state === "idle" ? "" : " animate-pulse"}`} />{s.label}
+    </span>
   );
 }
 
