@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -43,7 +43,8 @@ const STUDENT_FIELDS: FieldSpec[] = [
   { key: "received", label: "Total received", guesses: ["total received", "received", "paid", "amount paid", "fees paid"] },
   { key: "balance", label: "Balance (checked against fees − received)", guesses: ["balance", "due", "pending amount", "balance amount"] },
   { key: "joiningDate", label: "Joining date", guesses: ["joining date", "join date", "date of joining", "admission date", "date"] },
-  { key: "paymentStatus", label: "Payment status (worked out from the amounts)", guesses: ["payment status", "status", "fee status"] },
+  { key: "dueDate", label: "Due date (blank: joining date, or today if Partial / Unpaid)", guesses: ["due date", "balance due date", "next due date", "fee due date"] },
+  { key: "paymentStatus", label: "Payment status (Paid / Partial / Unpaid / Overdue, checked against the amounts)", guesses: ["payment status", "status", "fee status"] },
   { key: "email", label: "Email", guesses: ["email", "e-mail", "email address", "mail"] },
   { key: "education", label: "Current education", guesses: ["education", "current education", "qualification"] },
 ];
@@ -61,10 +62,10 @@ const KINDS = {
   },
   students: {
     fields: STUDENT_FIELDS, endpoint: "/api/users/import-students", noun: "Students", button: "Import Students", file: "student",
-    description: "Excel (.xlsx, .xls) or CSV, up to 500 rows. Name and contact are required; a username is made from them, and the email, education and batch can be filled in later on Members. Total fees becomes a fee invoice and the amount received a payment against it. A contact already on a student is skipped. Use Reset Password on Members to give a student a sign-in.",
+    description: "Excel (.xlsx, .xls) or CSV, up to 500 rows. Name and contact are required; a username is made from them, and the email, education and batch can be filled in later on Members. Total fees becomes a fee invoice and the amount received one payment against it, recorded as 'Excel import' (not an online payment). Payment status must agree with the amounts; after that it follows every payment recorded. A contact already on a student is skipped. Use Reset Password on Members to give a student a sign-in.",
     sample: {
-      Location: "Pune", Name: "Asha Khan", Course: "AI Mastery", "Total Fees": 25000, "Total Received": 10000, Balance: 15000,
-      "Joining Date": "2026-01-05", "Payment Status": "Partial", contact: "9876543210",
+      "User ID": "", Location: "Pune", Name: "Asha Khan", Course: "AI Mastery", "Total Fees": 25000, "Total Received": 10000, Balance: 15000,
+      "Joining Date": "2026-01-05", "Due Date": "", "Payment Status": "Partial", contact: "9876543210",
     } as Record<string, string | number>,
   },
 };
@@ -121,6 +122,7 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: keyof
   const mappedFields = FIELDS.filter((f) => map[f.key] && map[f.key] !== SKIP);
   const mapped = () => sheet.map((r) => Object.fromEntries(mappedFields.map((f) => [f.key, r[map[f.key]] || ""])));
   const unmappedRequired = FIELDS.filter((f) => f.required && !mappedFields.includes(f));
+  const ready = !!sheet.length && !unmappedRequired.length;
 
   const run = useMutation({
     mutationFn: (dryRun: boolean) => api.post<Report>(endpoint, { rows: mapped(), dryRun }),
@@ -133,6 +135,13 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: keyof
     },
     onError: (err: Error) => toast({ title: "Import failed", description: err.message, variant: "destructive" }),
   });
+
+  // Import is enabled by a check of every row, so run it as soon as a file is read or a column changes.
+  const checkKey = ready && !done ? JSON.stringify([fileName, sheet.length, map]) : "";
+  useEffect(() => {
+    if (checkKey) run.mutate(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkKey]);
 
   // The rows that weren't imported, as they were in the file, with the reason. Passwords are left out.
   const downloadProblems = (report: Report) => {
@@ -191,8 +200,9 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: keyof
               </div>
               {!done && (
                 <div className="flex gap-2 flex-wrap">
-                  <Button variant="outline" disabled={!!unmappedRequired.length || run.isPending} onClick={() => run.mutate(true)} data-testid="button-members-check">Check Rows</Button>
+                  <Button variant="outline" disabled={!ready || run.isPending} onClick={() => run.mutate(true)} data-testid="button-members-check">{run.isPending && !preview ? "Checking rows…" : "Check Again"}</Button>
                   <Button disabled={!preview || !preview.valid || run.isPending} onClick={() => run.mutate(false)} data-testid="button-members-import">Import {preview ? preview.valid : ""} {noun}</Button>
+                  {preview && !preview.valid && <p className="text-xs text-destructive self-center" data-testid="text-members-none-valid">No row can be imported yet: see the problems below.</p>}
                 </div>
               )}
             </>

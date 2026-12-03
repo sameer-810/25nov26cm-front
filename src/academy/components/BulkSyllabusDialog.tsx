@@ -22,10 +22,12 @@ interface Props {
 interface Result { added: number; skipped: { row: number; subject: string; title: string; reason: string }[] }
 
 const EXAMPLE = `MODULE: Module 01 – AI Foundation
+DAY 1
 - What is Artificial Intelligence?
 - AI in Everyday Life
 
 MODULE: Module 02 – Prompt Engineering
+DAY 2
 - What is a Prompt?
 - Why Prompts Matter`;
 
@@ -48,7 +50,7 @@ export default function BulkSyllabusDialog({ courseId, courseTitle, existing, on
     setRows(parsed.rows);
     setParseErrors(parsed.errors);
   };
-  const setRow = (i: number, field: keyof ImportRow, value: string) => setRows((rs) => rs && rs.map((r, j) => (j === i ? { ...r, [field]: value } : r)));
+  const setRow = (i: number, field: keyof ImportRow, value: string | number | null) => setRows((rs) => rs && rs.map((r, j) => (j === i ? { ...r, [field]: value } : r)));
 
   const save = useMutation({
     mutationFn: () => api.post<Result>(`/api/progress/courses/${courseId}/topics/bulk`, { topics: ready }),
@@ -88,7 +90,7 @@ export default function BulkSyllabusDialog({ courseId, courseTitle, existing, on
             <div className="space-y-1">
               <Label htmlFor="bulk-syllabus">Syllabus</Label>
               <Textarea id="bulk-syllabus" rows={14} className="font-mono text-xs" placeholder={EXAMPLE} value={text} onChange={(e) => setText(e.target.value)} data-testid="input-bulk-syllabus" />
-              <p className="text-xs text-muted-foreground">Start each module with <code>MODULE:</code> and each topic with <code>-</code>, one per line.</p>
+              <p className="text-xs text-muted-foreground">Start each module with <code>MODULE:</code> and each topic with <code>-</code>, one per line. A <code>DAY 1</code> line puts the topics after it on that teaching day (optional).</p>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={onClose}>Cancel</Button>
@@ -109,11 +111,12 @@ export default function BulkSyllabusDialog({ courseId, courseTitle, existing, on
             <div className="max-h-[45vh] overflow-y-auto rounded-md border">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-muted text-left text-xs">
-                  <tr><th className="p-2 w-2/5">Module</th><th className="p-2">Topic</th><th className="w-10" /></tr>
+                  <tr><th className="p-2 w-20">Day</th><th className="p-2 w-2/5">Module</th><th className="p-2">Topic</th><th className="w-10" /></tr>
                 </thead>
                 <tbody>
                   {rows.map((r, i) => (
                     <tr key={i} className="border-t align-top">
+                      <td className="p-1.5"><Input className="h-8" type="number" min={1} max={1000} value={r.day ?? ""} onChange={(e) => setRow(i, "day", e.target.value ? Number(e.target.value) : null)} aria-label={`Day, row ${i + 1}`} /></td>
                       <td className="p-1.5"><Input className="h-8" value={r.subject} onChange={(e) => setRow(i, "subject", e.target.value)} aria-label={`Module, row ${i + 1}`} /></td>
                       <td className="p-1.5">
                         <Input className="h-8" value={r.title} onChange={(e) => setRow(i, "title", e.target.value)} aria-label={`Topic, row ${i + 1}`} />
@@ -124,7 +127,7 @@ export default function BulkSyllabusDialog({ courseId, courseTitle, existing, on
                       </td>
                     </tr>
                   ))}
-                  {!rows.length && <tr><td colSpan={3} className="p-4 text-center text-muted-foreground">No topics found in the text.</td></tr>}
+                  {!rows.length && <tr><td colSpan={4} className="p-4 text-center text-muted-foreground">No topics found in the text.</td></tr>}
                 </tbody>
               </table>
             </div>

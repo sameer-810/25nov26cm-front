@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { RemoteImage } from "@/components/remote-image";
+import { StatusBadge } from "@/academy/components/common";
 import { formatMoney } from "@/academy/lib/academy";
 import { VIA, person, topicState, type StudentProgress } from "@/academy/lib/progress";
 import { LectureHistoryCard, RecoveryHistoryCard } from "@/academy/components/LectureHistory";
@@ -41,7 +42,8 @@ export default function StudentProgressView({ data, canEdit }: { data: StudentPr
             <p className="text-sm text-muted-foreground break-all">ID {s.userId || "—"} · @{s.username}{s.email ? ` · ${s.email}` : ""}</p>
             {s.createdAt && <p className="text-xs text-muted-foreground">Enrolled {new Date(s.createdAt).toLocaleDateString()}</p>}
           </div>
-          <div className="grid grid-cols-3 gap-3 text-center text-sm">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-sm">
+            <div><p className="text-muted-foreground text-xs">Fee status</p><div className="font-semibold" data-testid="text-progress-fee-status">{!data.fees.status || data.fees.status === "none" ? "No fees" : <StatusBadge status={data.fees.status} />}</div></div>
             <div><p className="text-muted-foreground text-xs">Fees paid</p><p className="font-semibold">{formatMoney(data.fees.paid)}</p></div>
             <div><p className="text-muted-foreground text-xs">Balance</p><p className="font-semibold">{formatMoney(data.fees.balance)}</p></div>
             <div><p className="text-muted-foreground text-xs">Days present</p><p className="font-semibold">{data.dailyAttendance.present || 0}/{data.dailyAttendance.total || 0}</p></div>
@@ -53,7 +55,8 @@ export default function StudentProgressView({ data, canEdit }: { data: StudentPr
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {data.courses.map((c) => (
           <Card key={c.batchId} data-testid={`card-course-${c.batchId}`}>
-            <CardHeader className="pb-2"><CardTitle className="text-base">{c.course} <span className="text-muted-foreground font-normal text-sm">· {c.batchName}</span></CardTitle></CardHeader>
+            <CardHeader className="pb-2"><CardTitle className="text-base">{c.course} <span className="text-muted-foreground font-normal text-sm">· {c.batchName}</span></CardTitle>
+              <p className="text-xs text-muted-foreground" data-testid={`text-course-syllabus-${c.batchId}`}>{c.teacher ? `Teacher ${c.teacher} · ` : ""}Syllabus {c.syllabusTopics ?? 0} topics{c.syllabusDays ? ` over ${c.syllabusDays} days` : ""}</p></CardHeader>
             <CardContent className="space-y-3">
               <div className="flex items-center gap-3"><Progress value={c.progress} className="flex-1" aria-label="Course progress" /><span className="font-semibold text-sm" data-testid={`text-progress-${c.batchId}`}>{c.progress}%</span></div>
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 text-center text-xs">
@@ -87,10 +90,11 @@ export default function StudentProgressView({ data, canEdit }: { data: StudentPr
         <CardContent className="overflow-x-auto">
           {!data.topics.length ? <p className="text-sm text-muted-foreground">No lectures recorded in these dates.</p> : (
             <table className="w-full text-sm min-w-[640px]">
-              <thead><tr className="text-left text-xs text-muted-foreground border-b"><th className="py-2 pr-2">Topic</th><th className="pr-2">Lecture date</th><th className="pr-2">Lecturer</th><th className="pr-2">Status</th><th className="pr-2">Completed on</th>{canEdit && <th />}</tr></thead>
+              <thead><tr className="text-left text-xs text-muted-foreground border-b"><th className="py-2 pr-2">Day</th><th className="py-2 pr-2">Topic</th><th className="pr-2">Lecture date</th><th className="pr-2">Lecturer</th><th className="pr-2">Status</th><th className="pr-2">Completed on</th>{canEdit && <th />}</tr></thead>
               <tbody>
                 {data.topics.map((t) => (
                   <tr key={t._id} className="border-b last:border-0 align-top" data-testid={`row-topic-${t._id}`}>
+                    <td className="py-2 pr-2 whitespace-nowrap">{t.day ? `Day ${t.day}` : "—"}</td>
                     <td className="py-2 pr-2">{t.subject && <span className="text-xs text-muted-foreground block">{t.subject}</span>}{t.topicTitle}</td>
                     <td className="pr-2 whitespace-nowrap">{t.originalDate}</td>
                     <td className="pr-2">{person(t.lecturerId)}</td>

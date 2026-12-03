@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { groupModules, parseSyllabus, percent, rowProblems } from "../src/academy/lib/syllabus.ts";
+import { groupModules, parseSyllabus, percent, rowProblems, syllabusDays } from "../src/academy/lib/syllabus.ts";
 
 test("pasted syllabus becomes module and topic rows", () => {
   const { rows, errors } = parseSyllabus(`
@@ -54,4 +54,11 @@ test("modules keep syllabus order and percentages round", () => {
   assert.deepEqual(modules.map((m) => [m.name, m.topics.map((t) => t._id)]), [["A", ["a", "d"]], ["B", ["b", "c"]]]);
   assert.equal(percent(1, 3), 33);
   assert.equal(percent(0, 0), 0);
+});
+
+test("DAY lines put the topics after them on that day", () => {
+  const { rows, errors } = parseSyllabus("MODULE: Basics\nDAY 1\n- Intro\n- Threats\nDay: 2 – Networks\n- Ports\nMODULE: Extra\n- Kept on day 2");
+  assert.deepEqual(errors, []);
+  assert.deepEqual(rows.map((r) => r.day), [1, 1, 2, 2]);
+  assert.deepEqual(syllabusDays(rows.map((r, i) => ({ ...r, _id: String(i), order: i }))), [1, 2]);
 });

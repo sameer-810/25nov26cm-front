@@ -147,6 +147,8 @@ export interface Batch {
   endDate?: string;
   schedule?: string;
   status?: BatchStatus;
+  // The course syllabus the batch follows (from the batch list).
+  syllabus?: { topics: number; days: number };
 }
 
 export type NoteKind = "note" | "call" | "discussion" | "whatsapp" | "status" | "assigned" | "followup";
@@ -274,4 +276,8 @@ export interface Lecture {
   actualEndTime?: string;
   durationMinutes?: number;
 }
-export interface CourseTopic { _id: string; title: string; subject: string; order: number }
+export interface CourseTopic {
+  _id: string; title: string; subject: string; order: number;
+  // Day-wise plan; day is null for a topic not planned on a day.
+  day?: number | null; description?: string; objectives?: string; assignment?: string;
+}

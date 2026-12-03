@@ -14,6 +14,8 @@ import { LECTURE_STATUSES, peopleOptions, toOptions, type Batch, type CourseTopi
 import { Picker } from "@/academy/components/common";
 import QuickBatchForm from "@/academy/components/QuickBatchForm";
 import SyllabusChecklist from "@/academy/components/SyllabusChecklist";
+import { Checkbox } from "@/components/ui/checkbox";
+import { syllabusDays } from "@/academy/lib/syllabus";
 
 // The syllabus topics a saved lecture taught: its list, or the one topic of an older lecture.
 const savedTopicIds = (lecture: Lecture | null): string[] => {
@@ -50,6 +52,7 @@ export default function LectureDialog({ lecture, defaultDate, onClose }: Props) 
   const [customTopics, setCustomTopics] = useState<string[]>(lecture?.customTopics || []);
   const [customDraft, setCustomDraft] = useState("");
   const [showSyllabus, setShowSyllabus] = useState(false);
+  const [teachAgain, setTeachAgain] = useState(false);
   const addCustom = () => {
     const text = customDraft.trim();
     if (text && !customTopics.includes(text)) setCustomTopics([...customTopics, text]);
@@ -66,6 +69,15 @@ export default function LectureDialog({ lecture, defaultDate, onClose }: Props) 
     queryFn: () => api.get<CourseTopic[]>(`/api/progress/courses/${courseId}/topics`).catch(() => [] as CourseTopic[]),
     enabled: !!courseId,
   });
+  const days = syllabusDays(topics || []);
+  // Choosing a teaching day selects that day's topics; the teacher then unticks any not actually taught.
+  const pickDay = (value: string) => {
+    const day = Number(value);
+    const ofDay = (topics || []).filter((t) => t.day === day);
+    setTopicIds(ofDay.map((t) => t._id));
+    setShowSyllabus(true);
+    if (ofDay[0]) setForm((f) => ({ ...f, subject: f.subject || ofDay[0].subject || "", title: f.title || `Day ${day}: ${ofDay[0].title}` }));
+  };
   const { data: teachers } = useQuery({
     queryKey: ["/api/lectures/teachers"],
     queryFn: () => api.get<Person[]>("/api/lectures/teachers"),
@@ -81,7 +93,7 @@ export default function LectureDialog({ lecture, defaultDate, onClose }: Props) 
   const save = useMutation({
     mutationFn: () => {
       const { teacherId, status, ...rest } = form;
-      const body = { ...rest, topicIds, customTopics, ...(chooseTeacher && teacherId ? { teacherId } : {}) };
+      const body = { ...rest, topicIds, customTopics, allowRepeatTopic: teachAgain, ...(chooseTeacher && teacherId ? { teacherId } : {}) };
       return lecture ? api.put(`/api/lectures/${lecture._id}`, { ...body, status }) : api.post("/api/lectures", body);
     },
     onSuccess: done,
@@ -160,6 +172,11 @@ export default function LectureDialog({ lecture, defaultDate, onClose }: Props) 
                 {!form.batchId ? "Choose a batch to see its course syllabus" : !topics?.length ? "This batch's course has no syllabus yet" : `${topicIds.length} syllabus topic${topicIds.length === 1 ? "" : "s"} selected`}
               </span>
             </div>
+            {!!days.length && (
+              <div className="max-w-xs">
+                <Picker label="Teaching day" value="" onChange={pickDay} options={days.map((d) => ({ value: String(d), label: `Day ${d} (${(topics || []).filter((t) => t.day === d).length} topics)` }))} placeholder="Choose a day to select its topics" testId="select-lecture-day" />
+              </div>
+            )}
             {showSyllabus && !!topics?.length && (
               <div className="max-h-80 overflow-y-auto pr-1">
                 <SyllabusChecklist
@@ -174,6 +191,12 @@ export default function LectureDialog({ lecture, defaultDate, onClose }: Props) 
                   }}
                 />
               </div>
+            )}
+            {!!topicIds.length && (
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Checkbox checked={teachAgain} onCheckedChange={(v) => setTeachAgain(v === true)} data-testid="checkbox-teach-again" />
+                Teach again: save even if this batch was already taught one of these topics on this date
+              </label>
             )}
             <div className="space-y-1.5">
               <Label htmlFor="lecture-custom-topic" className="text-xs">Add a custom topic (not in the syllabus)</Label>

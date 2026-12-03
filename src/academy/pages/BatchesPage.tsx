@@ -198,6 +198,9 @@ export default function BatchesPage() {
                   {b.schedule && <span>{b.schedule}</span>}
                   <span className="inline-flex items-center gap-1"><Users className="w-3.5 h-3.5" />{b.students?.length || 0} {b.students?.length === 1 ? "student" : "students"}</span>
                 </div>
+                <p className="text-xs text-muted-foreground" data-testid={`text-batch-syllabus-${b._id}`}>
+                  Syllabus: {b.syllabus?.topics ? `${b.courseId?.title || "course"}, ${b.syllabus.topics} topics${b.syllabus.days ? ` over ${b.syllabus.days} days` : ""}` : "none yet, add topics on Syllabus"}{b.courseId?.duration ? ` · ${b.courseId.duration}` : ""}
+                </p>
                 {canEdit(b) && (
                   <div className="flex justify-end gap-1">
                     <Button size="sm" variant="ghost" onClick={() => open(b)} data-testid={`button-edit-batch-${b._id}`}><Pencil className="w-3.5 h-3.5 mr-1" />Edit</Button>

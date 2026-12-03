@@ -16,12 +16,13 @@ import { Picker, ListState } from "@/academy/components/common";
 import CourseImage from "@/academy/components/CourseImage";
 import SyllabusChecklist from "@/academy/components/SyllabusChecklist";
 import BulkSyllabusDialog from "@/academy/components/BulkSyllabusDialog";
+import TopicDialog from "@/academy/components/TopicDialog";
 import BatchLectureTopics, { type BatchSyllabus } from "@/academy/components/BatchLectureTopics";
 import type { Batch, Course, CourseTopic } from "@/academy/lib/academy";
-import { groupModules, NO_MODULE, percent } from "@/academy/lib/syllabus";
+import { groupModules, NO_MODULE, percent, syllabusDays } from "@/academy/lib/syllabus";
 
 type SyllabusCourse = Course & { canEdit: boolean };
-type Renaming = { kind: "topic"; topic: CourseTopic } | { kind: "module"; name: string };
+type Renaming = { name: string };
 
 const nameOf = (p?: { firstName?: string; lastName?: string } | null) => `${p?.firstName || ""} ${p?.lastName || ""}`.trim();
 
@@ -32,7 +33,8 @@ export default function SyllabusTopics({ course }: { course: SyllabusCourse }) {
   const { user } = useAuth();
   const { toast } = useToast();
   const staff = user?.role !== "student";
-  const [form, setForm] = useState({ subject: "", title: "" });
+  const [form, setForm] = useState({ subject: "", title: "", day: "" });
+  const [editingTopic, setEditingTopic] = useState<CourseTopic | null>(null);
   const [pickedBatch, setPickedBatch] = useState("");
   const [editing, setEditing] = useState(false);
   const [bulk, setBulk] = useState(false);
@@ -61,15 +63,13 @@ export default function SyllabusTopics({ course }: { course: SyllabusCourse }) {
   const failed = (err: Error) => toast({ title: "Not saved", description: err.message, variant: "destructive" });
 
   const add = useMutation({
-    mutationFn: () => api.post(`/api/progress/courses/${course._id}/topics`, form),
-    onSuccess: () => { refresh(); setForm({ subject: form.subject, title: "" }); },
+    mutationFn: () => api.post(`/api/progress/courses/${course._id}/topics`, { ...form, day: form.day ? Number(form.day) : null }),
+    onSuccess: () => { refresh(); setForm({ ...form, title: "" }); },
     onError: failed,
   });
   const remove = useMutation({ mutationFn: (id: string) => api.delete(`/api/progress/topics/${id}`), onSuccess: refresh, onError: failed });
   const rename = useMutation({
-    mutationFn: (r: Renaming) => (r.kind === "topic"
-      ? api.put(`/api/progress/topics/${r.topic._id}`, { title: newName })
-      : api.put(`/api/progress/courses/${course._id}/modules`, { from: r.name, to: newName })),
+    mutationFn: (r: Renaming) => api.put(`/api/progress/courses/${course._id}/modules`, { from: r.name, to: newName }),
     onSuccess: () => { refresh(); setRenaming(null); },
     onError: failed,
   });
@@ -113,16 +113,21 @@ export default function SyllabusTopics({ course }: { course: SyllabusCourse }) {
   const checked = new Set(topics.filter((t) => taughtBy.has(t._id) || ticked.has(t._id)).map((t) => t._id));
   const locked = new Set(taughtBy.keys());
 
+  const days = syllabusDays(topics);
   const meta = (t: CourseTopic) => {
     const lectures = taughtBy.get(t._id);
     const tick = ticked.get(t._id);
-    if (!lectures && !tick) return null;
+    const plan = [t.day && `Day ${t.day}`, t.description, t.objectives && `Objectives: ${t.objectives}`, t.assignment && `Assignment: ${t.assignment}`].filter(Boolean);
+    if (!lectures && !tick && !plan.length) return null;
     return (
-      <p className="text-xs text-muted-foreground">
+      <>
+      {!!plan.length && <p className="text-xs text-muted-foreground whitespace-pre-line" data-testid={`text-topic-plan-${t._id}`}>{plan.join(" · ")}</p>}
+      {(lectures || tick) && <p className="text-xs text-muted-foreground">
         {lectures?.map((l) => `${l.title} (${l.date}${nameOf(l.teacherId) ? `, ${nameOf(l.teacherId)}` : ""})`).join(" · ")}
         {lectures && tick && " · "}
         {tick && `Ticked${tick.markedBy ? ` by ${tick.markedBy}` : ""} on ${new Date(tick.markedAt).toLocaleDateString()}`}
-      </p>
+      </p>}
+      </>
     );
   };
 
@@ -131,7 +136,7 @@ export default function SyllabusTopics({ course }: { course: SyllabusCourse }) {
     <div className="flex shrink-0">
       <Button variant="ghost" size="icon" className={iconButton} aria-label={`Move ${t.title} up`} onClick={() => moveTopic(t, -1)}><ArrowUp className="h-3.5 w-3.5" /></Button>
       <Button variant="ghost" size="icon" className={iconButton} aria-label={`Move ${t.title} down`} onClick={() => moveTopic(t, 1)}><ArrowDown className="h-3.5 w-3.5" /></Button>
-      <Button variant="ghost" size="icon" className={iconButton} aria-label={`Rename ${t.title}`} onClick={() => { setNewName(t.title); setRenaming({ kind: "topic", topic: t }); }}><Pencil className="h-3.5 w-3.5" /></Button>
+      <Button variant="ghost" size="icon" className={iconButton} aria-label={`Edit ${t.title}`} onClick={() => setEditingTopic(t)}><Pencil className="h-3.5 w-3.5" /></Button>
       <Button variant="ghost" size="icon" className={`${iconButton} text-destructive`} aria-label={`Remove ${t.title}`} onClick={() => remove.mutate(t._id)}><Trash2 className="h-3.5 w-3.5" /></Button>
     </div>
   ) : undefined;
@@ -139,7 +144,7 @@ export default function SyllabusTopics({ course }: { course: SyllabusCourse }) {
     <div className="flex">
       <Button variant="ghost" size="icon" className={iconButton} aria-label={`Move ${m.name || NO_MODULE} up`} onClick={() => move(moduleIds, i, i - 1)}><ArrowUp className="h-3.5 w-3.5" /></Button>
       <Button variant="ghost" size="icon" className={iconButton} aria-label={`Move ${m.name || NO_MODULE} down`} onClick={() => move(moduleIds, i, i + 1)}><ArrowDown className="h-3.5 w-3.5" /></Button>
-      <Button variant="ghost" size="icon" className={iconButton} aria-label={`Rename ${m.name || NO_MODULE}`} onClick={() => { setNewName(m.name); setRenaming({ kind: "module", name: m.name }); }}><Pencil className="h-3.5 w-3.5" /></Button>
+      <Button variant="ghost" size="icon" className={iconButton} aria-label={`Rename ${m.name || NO_MODULE}`} onClick={() => { setNewName(m.name); setRenaming({ name: m.name }); }}><Pencil className="h-3.5 w-3.5" /></Button>
       <Button variant="ghost" size="icon" className={`${iconButton} text-destructive`} aria-label={`Remove ${m.name || NO_MODULE}`} onClick={() => setRemovingModule(m.name)}><Trash2 className="h-3.5 w-3.5" /></Button>
     </div>
   ) : undefined;
@@ -166,7 +171,7 @@ export default function SyllabusTopics({ course }: { course: SyllabusCourse }) {
         <div className="space-y-1.5 rounded-lg border bg-card p-3" data-testid="batch-syllabus-progress">
           <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
             <span className="font-medium">{progress.batch.batchName}: {checked.size}/{topics.length} topics completed · {percent(checked.size, topics.length)}%</span>
-            <span className="text-xs text-muted-foreground">{topics.length - checked.size} pending</span>
+            <span className="text-xs text-muted-foreground">{topics.length - checked.size} pending{days.length ? ` · ${days.length} teaching days planned` : ""}</span>
           </div>
           <Progress value={percent(checked.size, topics.length)} className="h-2" aria-label="Batch syllabus progress" />
           <p className="text-xs text-muted-foreground">Topics are completed by the lectures that teach them, or by ticking them here. A topic a lecture taught can be changed in that lecture.</p>
@@ -177,6 +182,7 @@ export default function SyllabusTopics({ course }: { course: SyllabusCourse }) {
         <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (form.title.trim()) add.mutate(); }}>
           <Input className="w-full sm:w-56" list={`modules-${course._id}`} placeholder="Module" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} aria-label="Module" data-testid="input-topic-subject" />
           <datalist id={`modules-${course._id}`}>{modules.filter((m) => m.name).map((m) => <option key={m.name} value={m.name} />)}</datalist>
+          <Input className="w-20" type="number" min={1} max={1000} placeholder="Day" value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} aria-label="Day" data-testid="input-topic-day" />
           <Input className="min-w-[180px] flex-1" placeholder="Topic" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} aria-label="Topic" data-testid="input-topic-title" />
           <Button type="submit" disabled={!form.title.trim() || add.isPending} data-testid="button-add-topic">Add Topic</Button>
         </form>
@@ -199,14 +205,15 @@ export default function SyllabusTopics({ course }: { course: SyllabusCourse }) {
 
       {batchId && progress && <BatchLectureTopics progress={progress} topics={topics} />}
 
+      {editingTopic && <TopicDialog topic={editingTopic} onClose={() => setEditingTopic(null)} onSaved={refresh} />}
       {bulk && <BulkSyllabusDialog courseId={course._id} courseTitle={course.title} existing={topics} onClose={() => setBulk(false)} onImported={refresh} />}
 
       <Dialog open={!!renaming} onOpenChange={(o) => { if (!o) setRenaming(null); }}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>{renaming?.kind === "module" ? "Rename module" : "Rename topic"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Rename module</DialogTitle></DialogHeader>
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (renaming && newName.trim()) rename.mutate(renaming); }}>
-            <Input autoFocus maxLength={renaming?.kind === "module" ? 200 : 300} value={newName} onChange={(e) => setNewName(e.target.value)} aria-label="New name" data-testid="input-rename" />
-            {renaming?.kind === "module" && <p className="text-xs text-muted-foreground">Giving it another module's name merges the two.</p>}
+            <Input autoFocus maxLength={200} value={newName} onChange={(e) => setNewName(e.target.value)} aria-label="New name" data-testid="input-rename" />
+            <p className="text-xs text-muted-foreground">Giving it another module's name merges the two.</p>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setRenaming(null)}>Cancel</Button>
               <Button type="submit" disabled={!newName.trim() || rename.isPending}>Save</Button>

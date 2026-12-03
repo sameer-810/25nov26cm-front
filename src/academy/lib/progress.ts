@@ -5,9 +5,11 @@ export interface ProgressCourse {
   totalPortion: number; completed: number; pending: number; notYetTaught: number; progress: number;
   recoveryRequired?: number; lecturesAssigned?: number;
   lecturesAttended: number; lecturesMissed: number; makeups: number;
+  teacher?: string; syllabusTopics?: number; syllabusDays?: number;
 }
 export interface ProgressTopic {
   _id: string; batchId: string; subject: string; topicTitle: string; originalDate: string; originalLectureId?: string;
+  day?: number | null; // the syllabus day the topic belongs to
   lecturerId?: { firstName: string; lastName: string } | null;
   status: "pending" | "completed"; completedDate: string; completedVia: "" | "lecture" | "makeup" | "manual";
   // Pending because the student was absent or their check-in was denied: needs a recovery lecture.
@@ -41,7 +43,7 @@ export interface StudentProgress {
   topics: ProgressTopic[];
   attendance: ProgressAttendance[];
   dailyAttendance: Record<string, number>;
-  fees: { billed: number; paid: number; balance: number };
+  fees: { billed: number; paid: number; balance: number; status?: "none" | "paid" | "partial" | "pending" | "overdue" };
   mcq?: {
     assigned: number; completed: number; attempted: number; pending: number; missed: number;
     tests: { testId: string; title: string; state: string; attempts: number; lastAttemptAt?: string | null; score?: number; totalMarks?: number; percentage?: number; result?: string; endDate?: string | null }[];
