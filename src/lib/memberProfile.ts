@@ -8,9 +8,16 @@ export interface MemberProfile {
     managerId?: { _id: string; firstName: string; lastName: string } | null;
     dateOfBirth?: string; gender?: string; address?: string; alternatePhone?: string; emergencyContactName?: string;
     emergencyContactPhone?: string; joiningDate?: string; employmentType?: string;
+    course?: string; education?: string; location?: string; studentWhatsapp?: string; parentWhatsapp?: string;
   };
   period: { from: string; to: string };
   sections: {
+    student?: {
+      batches: { _id: string; batchName: string; course: string; status: string }[];
+      missing: string[];
+      completion: number;
+      import: { fileName: string; row: number; original: Record<string, string>; extra: Record<string, string>; warnings: string[]; timesImported: number; createdAt: string; updatedAt: string } | null;
+    };
     timeTracking?: {
       approvedMinutes: number;
       manual: { total: number; approved: number; pending: number; rejected: number; pendingMinutes: number };

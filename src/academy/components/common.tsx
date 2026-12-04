@@ -92,6 +92,7 @@ const TONES: Record<string, string> = {
   cancelled: "bg-muted text-muted-foreground",
   rejected: "bg-destructive/10 text-destructive",
   overdue: "bg-destructive/10 text-destructive",
+  bad_debt: "bg-zinc-700/10 text-zinc-700 dark:text-zinc-300",
 };
 
 export function StatusBadge({ status, tone }: { status: string; tone?: string }) {

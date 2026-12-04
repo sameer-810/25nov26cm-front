@@ -20,7 +20,9 @@ import { canUseAcademy, canUseProgress } from "@/academy/lib/academy";
 import StudentFees from "@/academy/components/StudentFees";
 import StudentLectureSection from "@/academy/components/StudentLectureSection";
 import { ProfileDetails } from "@/components/members/ProfileDetails";
+import { StudentDetails, studentName } from "@/components/members/StudentDetails";
 import { LEAVE_TYPE_LABELS } from "@/lib/leave";
+import { formatDateTime } from "@/lib/utils";
 
 const ROLE_NAMES: Record<string, string> = { org_admin: "Admin", manager: "Manager", teacher: "Teacher", employee: "Employee", member: "Member", student: "Student" };
 const roleLabel = (role: string) => ROLE_NAMES[role] || role;
@@ -31,7 +33,7 @@ const Stat = ({ label, value, testId }: { label: string; value: string | number;
 const Section = ({ title, children, testId }: { title: string; children: React.ReactNode; testId?: string }) => (
   <Card data-testid={testId}><CardHeader className="pb-2"><CardTitle className="text-base">{title}</CardTitle></CardHeader><CardContent className="space-y-3">{children}</CardContent></Card>
 );
-const time = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+const time = (iso: string) => formatDateTime(iso, { dateStyle: "medium" });
 
 // One member's full profile. The server returns only the sections this viewer may see,
 // all limited to the one date range chosen at the top.
@@ -73,7 +75,10 @@ export default function MemberProfilePage() {
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-bold" data-testid="text-profile-name">{m.firstName} {m.lastName}</h1>
+            <h1 className="text-xl font-bold" data-testid="text-profile-name">
+              {m.role === "student" ? studentName(m) : `${m.firstName} ${m.lastName}`}
+              {s.student?.missing.includes("Full name") && <Badge variant="outline" className="ml-2 align-middle border-amber-500/60 text-amber-700 dark:text-amber-400">Name missing</Badge>}
+            </h1>
             <p className="text-sm text-muted-foreground break-all">@{m.username}{m.userId ? ` · ID ${m.userId}` : ""}{m.email ? ` · ${m.email}` : ""}{m.phone ? ` · ${m.phone}` : ""}</p>
             <div className="flex gap-2 mt-1 flex-wrap items-center">
               {[m.role, ...(m.extraRoles || [])].map((r) => <Badge key={r} variant="secondary" data-testid={`badge-role-${r}`}>{roleLabel(r)}</Badge>)}
@@ -93,6 +98,7 @@ export default function MemberProfilePage() {
         </CardContent>
       </Card>
 
+      {s.student && <StudentDetails member={m} student={s.student} canEdit={user?.role === "org_admin"} />}
       {m.role !== "student" && (
         <ProfileDetails member={m} roleLabel={roleLabel} canEdit={user?.role === "org_admin" || (user?.role === "manager" && m.role === "employee")} />
       )}

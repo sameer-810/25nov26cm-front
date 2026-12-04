@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Download, FileSpreadsheet } from "lucide-react";
 
 type Field = string;
@@ -32,11 +33,15 @@ const MEMBER_FIELDS: FieldSpec[] = [
   { key: "status", label: "Status (Active / Inactive)", guesses: ["status", "account status", "active"] },
   { key: "location", label: "Location (Default / Required / Not required)", guesses: ["location", "location rule"] },
 ];
-// The student sheet as academies keep it: who, contact, and fees. The rest is added later on Members.
+// The student sheet as academies keep it: login, who, contact, and fees. Nothing is required on its own:
+// a row needs a username or a name, and anything missing can be added later on the profile.
 const STUDENT_FIELDS: FieldSpec[] = [
-  USER_ID,
-  { key: "name", label: "Name", required: true, guesses: ["name", "full name", "student name", "student"] },
-  { key: "phone", label: "Contact", required: true, guesses: ["contact", "phone", "mobile", "phone number", "contact number", "whatsapp"] },
+  { ...USER_ID, label: "Student ID (blank: next number from Settings)", guesses: [...USER_ID.guesses.filter((g) => g !== "user id" && g !== "userid")] },
+  { key: "username", label: "Username (the student's login)", guesses: ["username", "user name", "login", "login id", "user_name", "user id", "userid"] },
+  { key: "password", label: "Password", guesses: ["password", "initial password", "pass"] },
+  { key: "name", label: "Full name", guesses: ["name", "full name", "student name", "student"] },
+  { key: "phone", label: "Contact", guesses: ["contact", "phone", "mobile", "phone number", "contact number", "mobile number"] },
+  { key: "whatsapp", label: "WhatsApp", guesses: ["whatsapp", "whatsapp number", "whats app", "student whatsapp"] },
   { key: "location", label: "Location", guesses: ["location", "city", "branch", "address"] },
   { key: "course", label: "Course", guesses: ["course", "program", "course name"] },
   { key: "totalFees", label: "Total fees", guesses: ["total fees", "total fee", "fees", "fee", "course fees"] },
@@ -44,7 +49,7 @@ const STUDENT_FIELDS: FieldSpec[] = [
   { key: "balance", label: "Balance (checked against fees − received)", guesses: ["balance", "due", "pending amount", "balance amount"] },
   { key: "joiningDate", label: "Joining date", guesses: ["joining date", "join date", "date of joining", "admission date", "date"] },
   { key: "dueDate", label: "Due date (blank: joining date, or today if Partial / Unpaid)", guesses: ["due date", "balance due date", "next due date", "fee due date"] },
-  { key: "paymentStatus", label: "Payment status (Paid / Partial / Unpaid / Overdue, checked against the amounts)", guesses: ["payment status", "status", "fee status"] },
+  { key: "paymentStatus", label: "Payment status (kept as written; Completed, Pending, Bad debts are understood)", guesses: ["payment status", "status", "fee status"] },
   { key: "email", label: "Email", guesses: ["email", "e-mail", "email address", "mail"] },
   { key: "education", label: "Current education", guesses: ["education", "current education", "qualification"] },
 ];
@@ -85,10 +90,10 @@ const KINDS: Record<string, { fields: FieldSpec[]; endpoint: string; noun: strin
   },
   students: {
     fields: STUDENT_FIELDS, endpoint: "/api/users/import-students", noun: "Students", button: "Import Students", file: "student",
-    description: "Excel (.xlsx, .xls) or CSV, up to 500 rows. Name and contact are required; a username is made from them, and the email, education and batch can be filled in later on Members. Total fees becomes a fee invoice and the amount received one payment against it, recorded as 'Excel import' (not an online payment). Payment status must agree with the amounts; after that it follows every payment recorded. A contact already on a student is skipped. Use Reset Password on Members to give a student a sign-in.",
+    description: "Excel (.xlsx, .xls) or CSV, up to 500 rows. Each row needs a username or a name; everything else is imported when it's there and can be completed later on the student's profile. The username and password become the student's login (they change the password at first sign-in). Total fees becomes a fee record and Total received an opening balance against it; the sheet's amounts and status are kept as written, and anything that doesn't add up is flagged for review, never changed. A username already imported updates that student without billing them again, and empty cells never clear saved details.",
     sample: {
-      "User ID": "", Location: "Pune", Name: "Asha Khan", Course: "AI Mastery", "Total Fees": 25000, "Total Received": 10000, Balance: 15000,
-      "Joining Date": "2026-01-05", "Due Date": "", "Payment Status": "Partial", contact: "9876543210",
+      Username: "AK1011", Password: "Temp@1234", Name: "Asha Khan", Location: "Pune", Course: "AI Mastery", "Total Fees": 25000, "Total Received": 10000, Balance: 15000,
+      "Joining Date": "2026-01-05", "Due Date": "", "Payment Status": "Partial", Contact: "9876543210", WhatsApp: "",
     } as Record<string, string | number>,
   },
   update: {
@@ -103,6 +108,9 @@ const KINDS: Record<string, { fields: FieldSpec[]; endpoint: string; noun: strin
 
 interface Report {
   total: number; valid: number; created?: number; invoices?: number;
+  incomplete?: number; discrepancies?: number;
+  warnings?: { row: number; name: string; messages: string[] }[];
+  incompleteRows?: { row: number; name: string; missing: string[] }[];
   updated?: number; unchanged?: number;
   changes?: { row: number; name: string; matchedBy: string; fields: string[] }[];
   unmatched?: { row: number; name: string; reason: string }[];
@@ -130,11 +138,15 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: "memb
   const [fileName, setFileName] = useState("");
   const [headers, setHeaders] = useState<string[]>([]);
   const [sheet, setSheet] = useState<Record<string, string>[]>([]);
+  // Each row's line in the spreadsheet (blank lines are skipped when reading), for reports.
+  const [lines, setLines] = useState<number[]>([]);
+  const [importAvailable, setImportAvailable] = useState(true);
+  const isStudents = kind === "students";
   const [map, setMap] = useState<Record<Field, string>>({} as Record<Field, string>);
   const [preview, setPreview] = useState<Report | null>(null);
   const [done, setDone] = useState<Report | null>(null);
 
-  const reset = () => { setFileName(""); setHeaders([]); setSheet([]); setPreview(null); setDone(null); };
+  const reset = () => { setFileName(""); setHeaders([]); setSheet([]); setLines([]); setPreview(null); setDone(null); };
   const read = async (file: File) => {
     try {
       const XLSX = await import("xlsx");
@@ -146,6 +158,7 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: "memb
       setFileName(file.name);
       setHeaders(cols);
       setSheet(rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, (v instanceof Date ? XLSX.SSF.format("yyyy-mm-dd", v) : String(v ?? "")).trim()]))));
+      setLines(rows.map((r, i) => ((r as { __rowNum__?: number }).__rowNum__ ?? i + 1) + 1));
       const guess = (f: FieldSpec) => cols.find((c) => [f.label.toLowerCase(), ...f.guesses].includes(c.trim().toLowerCase()));
       setMap(Object.fromEntries(FIELDS.map((f) => [f.key, guess(f) || SKIP])) as Record<Field, string>);
       setPreview(null);
@@ -155,13 +168,23 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: "memb
     }
   };
   const mappedFields = FIELDS.filter((f) => map[f.key] && map[f.key] !== SKIP);
-  const mapped = () => sheet.map((r) => Object.fromEntries(mappedFields.map((f) => [f.key, r[map[f.key]] || ""])));
+  // Student imports keep the columns no field is matched to, for review on the profile. Never a password.
+  const usedColumns = new Set(mappedFields.map((f) => map[f.key]));
+  const extraColumns = isStudents ? headers.filter((h) => !usedColumns.has(h) && !/pass/i.test(h)) : [];
+  // Columns without a header get a numbered name, so one can't overwrite another.
+  const columnName = (h: string) => (h.startsWith("__EMPTY") ? `(no header ${Number(h.split("_").pop()) + 1 || 1})` : h.trim());
+  const cells = (r: Record<string, string>) => Object.fromEntries(mappedFields.map((f) => [f.key, r[map[f.key]] || ""]));
+  const mapped = () => sheet.map((r, i) => ({
+    ...cells(r),
+    ...(isStudents ? { row: lines[i], extra: Object.fromEntries(extraColumns.map((h) => [columnName(h), r[h] || ""]).filter(([, v]) => v)) } : {}),
+  }));
   const unmappedRequired = FIELDS.filter((f) => f.required && !mappedFields.includes(f));
   const noMatchColumn = mode === "update" && !mappedFields.some((f) => MATCH_KEYS.includes(f.key));
-  const ready = !!sheet.length && !unmappedRequired.length && !noMatchColumn;
+  const noIdentity = isStudents && !mappedFields.some((f) => f.key === "username" || f.key === "name");
+  const ready = !!sheet.length && !unmappedRequired.length && !noMatchColumn && !noIdentity;
 
   const run = useMutation({
-    mutationFn: (dryRun: boolean) => api.post<Report>(endpoint, { rows: mapped(), dryRun, ...(mode ? { mode } : {}) }),
+    mutationFn: (dryRun: boolean) => api.post<Report>(endpoint, { rows: mapped(), dryRun, ...(mode ? { mode } : {}), ...(isStudents ? { strict: !importAvailable, fileName } : {}) }),
     onSuccess: (report, dryRun) => {
       if (dryRun) { setPreview(report); return; }
       setDone(report);
@@ -169,29 +192,33 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: "memb
       queryClient.invalidateQueries({ queryKey: ["/api/policy"] });
       queryClient.invalidateQueries({ queryKey: ["/api/members"] });
       if (mode === "update") { toast({ title: `${report.updated} people updated`, description: `${report.unmatched?.length || 0} not found, ${report.duplicates.length} duplicates, ${report.failed.length} had problems` }); return; }
-      toast({ title: `${report.created} ${noun.toLowerCase()} added`, description: `${report.invoices ? `${report.invoices} fee invoices, ` : ""}${report.duplicates.length} already exist, ${report.failed.length} had problems` });
+      toast({ title: `${report.created} ${noun.toLowerCase()} added${report.updated ? `, ${report.updated} updated` : ""}`, description: `${report.invoices ? `${report.invoices} fee invoices, ` : ""}${report.duplicates.length} duplicates, ${report.failed.length} blocked` });
     },
     onError: (err: Error) => toast({ title: "Import failed", description: err.message, variant: "destructive" }),
   });
 
   // Import is enabled by a check of every row, so run it as soon as a file is read or a column changes.
-  const checkKey = ready && !done ? JSON.stringify([fileName, sheet.length, map]) : "";
+  const checkKey = ready && !done ? JSON.stringify([fileName, sheet.length, map, importAvailable]) : "";
   useEffect(() => {
     if (checkKey) run.mutate(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkKey]);
 
-  // The rows that weren't imported, as they were in the file, with the reason. Passwords are left out.
+  // Every row that needs someone to look at it, as it was in the file, with the reasons: blocked,
+  // duplicate or not found, and (students) imported with warnings or missing details. Passwords are left out.
   const downloadProblems = (report: Report) => {
-    const reasons = new Map<number, string>([
-      ...report.failed.map((f) => [f.row, f.message] as const),
-      ...report.duplicates.map((d) => [d.row, `Duplicate: ${d.reason}`] as const),
-      ...(report.unmatched || []).map((u) => [u.row, `Not found: ${u.reason}`] as const),
-    ]);
+    const reasons = new Map<number, string[]>();
+    const add = (row: number, reason: string) => reasons.set(row, [...(reasons.get(row) || []), reason]);
+    report.failed.forEach((f) => add(f.row, `Blocked: ${f.message}`));
+    report.duplicates.forEach((d) => add(d.row, `Duplicate: ${d.reason}`));
+    (report.unmatched || []).forEach((u) => add(u.row, `Not found: ${u.reason}`));
+    (report.warnings || []).forEach((x) => x.messages.forEach((m) => add(x.row, `Check: ${m}`)));
+    (report.incompleteRows || []).forEach((x) => add(x.row, `Missing: ${x.missing.join(", ")}`));
     const passwordColumn = map.password && map.password !== SKIP ? map.password : "";
+    const indexOf = (row: number) => (lines.length ? lines.indexOf(row) : row - 2);
     const rows = [...reasons.keys()].sort((a, b) => a - b).map((row) => {
-      const { [passwordColumn]: _password, ...original } = sheet[row - 2] || {};
-      return { Row: row, Reason: reasons.get(row) || "", ...original };
+      const { [passwordColumn]: _password, ...original } = sheet[indexOf(row)] || {};
+      return { Row: row, Reason: (reasons.get(row) || []).join(" | "), ...original };
     });
     return saveSheet(rows, `${filePrefix}-import-problems.xlsx`, noun);
   };
@@ -233,10 +260,20 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: "memb
               </div>
               {!!unmappedRequired.length && <p className="text-sm text-destructive" data-testid="text-members-map-missing">Choose a column for: {unmappedRequired.map((f) => f.label).join(", ")}</p>}
               {noMatchColumn && <p className="text-sm text-destructive" data-testid="text-members-map-missing">Choose a column for User ID, email or phone, so each row can be matched to a person.</p>}
+              {noIdentity && <p className="text-sm text-destructive" data-testid="text-members-map-missing">Choose a column for Username or Full name, so each student can be identified.</p>}
+              {isStudents && (
+                <div className="space-y-1">
+                  <div className="flex items-start gap-2">
+                    <Checkbox id="import-available" checked={importAvailable} onCheckedChange={(v) => { setImportAvailable(v === true); setPreview(null); }} data-testid="checkbox-import-available" />
+                    <Label htmlFor="import-available" className="font-normal text-sm leading-snug">Import available data (rows with warnings are imported; the bad values are left empty and flagged)</Label>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{mappedFields.length} fields matched{extraColumns.length ? ` · ${extraColumns.length} other column${extraColumns.length === 1 ? "" : "s"} kept for review on the profile (${extraColumns.slice(0, 6).map(columnName).join(", ")}${extraColumns.length > 6 ? ", …" : ""})` : ""}</p>
+                </div>
+              )}
               <div className="overflow-x-auto rounded-md border">
                 <table className="w-full text-xs min-w-[520px]" data-testid="table-members-sample">
                   <thead><tr className="bg-muted/50">{mappedFields.map((f) => <th key={f.key} className="text-left p-2">{f.label}</th>)}</tr></thead>
-                  <tbody>{mapped().slice(0, 5).map((r, i) => (
+                  <tbody>{sheet.slice(0, 5).map(cells).map((r, i) => (
                     <tr key={i} className="border-t">{mappedFields.map((f) => <td key={f.key} className="p-2">{f.key === "password" && r[f.key] ? "••••••" : r[f.key]}</td>)}</tr>
                   ))}</tbody>
                 </table>
@@ -259,8 +296,13 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: "memb
                   : done ? <Badge>{done.created} imported{done.invoices ? `, ${done.invoices} fee invoices` : ""}</Badge> : <Badge variant="secondary">{report.valid} valid</Badge>}
                 {mode === "update" && <Badge variant="outline">{report.unchanged || 0} already up to date</Badge>}
                 {mode === "update" && <Badge variant={report.unmatched?.length ? "destructive" : "outline"}>{report.unmatched?.length || 0} not found</Badge>}
+                {isStudents && !!report.updated && <Badge variant={done ? "default" : "secondary"}>{report.updated} {done ? "updated" : "to update"}</Badge>}
+                {isStudents && !!report.unchanged && <Badge variant="outline">{report.unchanged} already up to date</Badge>}
+                {isStudents && <Badge variant="outline" data-testid="badge-import-incomplete">{report.incomplete || 0} incomplete profiles</Badge>}
+                {isStudents && <Badge variant={report.warnings?.length ? "secondary" : "outline"} data-testid="badge-import-warnings">{report.warnings?.length || 0} with warnings</Badge>}
+                {isStudents && <Badge variant="outline">{report.discrepancies || 0} fee discrepancies</Badge>}
                 <Badge variant="outline">{report.duplicates.length} duplicates</Badge>
-                <Badge variant={report.failed.length ? "destructive" : "outline"}>{report.failed.length} invalid</Badge>
+                <Badge variant={report.failed.length ? "destructive" : "outline"}>{report.failed.length} {isStudents ? "blocked" : "invalid"}</Badge>
                 {done && mode !== "update" && done.valid > (done.created || 0) && <Badge variant="destructive">{done.valid - (done.created || 0)} failed</Badge>}
               </div>
               {!!report.changes?.length && (
@@ -278,14 +320,19 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: "memb
                   {report.failed.map((f) => <li key={f.row}>Row {f.row}{f.name ? ` (${f.name})` : ""}: {f.message}</li>)}
                 </ul>
               )}
+              {!!report.warnings?.length && (
+                <ul className="text-xs text-amber-700 dark:text-amber-400 max-h-40 overflow-y-auto space-y-0.5" data-testid="list-students-warnings">
+                  {report.warnings.map((x) => <li key={x.row}>Row {x.row}{x.name ? ` (${x.name})` : ""}: {x.messages.join("; ")}</li>)}
+                </ul>
+              )}
               {!!report.duplicates.length && (
                 <ul className="text-xs text-muted-foreground max-h-32 overflow-y-auto space-y-0.5" data-testid="list-members-duplicates">
                   {report.duplicates.map((d) => <li key={d.row}>Row {d.row}{d.name ? ` (${d.name})` : ""}: {d.reason}</li>)}
                 </ul>
               )}
-              {!!(report.failed.length || report.duplicates.length || report.unmatched?.length) && (
+              {!!(report.failed.length || report.duplicates.length || report.unmatched?.length || report.warnings?.length || report.incompleteRows?.length) && (
                 <div className="flex gap-2 flex-wrap">
-                  <Button size="sm" variant="outline" onClick={() => downloadProblems(report)} data-testid="button-members-problems"><Download className="w-4 h-4 mr-2" />Download problem rows</Button>
+                  <Button size="sm" variant="outline" onClick={() => downloadProblems(report)} data-testid="button-members-problems"><Download className="w-4 h-4 mr-2" />{isStudents ? "Download rows to correct" : "Download problem rows"}</Button>
                   {!done && <p className="text-xs text-muted-foreground self-center">Fix them in the file and choose it again, or import the valid rows now.</p>}
                 </div>
               )}

@@ -51,6 +51,7 @@ export default function StudentFees({ studentId, isAdmin }: { studentId: string;
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-mono text-muted-foreground">{invoice.invoiceKey}</span>
                       <StatusBadge status={invoice.status} />
+                      {invoice.sourceStatus && <span className="text-xs text-muted-foreground" data-testid={`text-sheet-status-${invoice.invoiceKey}`}>Sheet status: {invoice.sourceStatus}</span>}
                     </div>
                     <p className="font-medium break-words">{invoice.title}</p>
                     <p className="text-xs text-muted-foreground">Invoiced {dateOf(invoice.createdAt)} · Due {invoice.dueDate}</p>
@@ -81,6 +82,7 @@ export default function StudentFees({ studentId, isAdmin }: { studentId: string;
                           {p.kind === "reversal" ? "Reversal " : ""}{formatMoney(p.amountMinor)}
                           <span className="font-normal text-muted-foreground"> · {p.date} · {labelOf(p.method)}</span>
                           {p.reversed && <span className="text-xs text-destructive"> · Reversed</span>}
+                          {p.imported && <span className="text-xs text-muted-foreground"> · Imported opening balance</span>}
                         </p>
                         <p className="text-xs text-muted-foreground break-words">
                           {[`${p.invoiceId.invoiceKey} ${p.invoiceId.title}`, p.reference && `Ref ${p.reference}`, p.notes].filter(Boolean).join(" · ")}

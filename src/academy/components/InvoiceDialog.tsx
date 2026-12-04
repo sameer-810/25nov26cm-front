@@ -83,6 +83,11 @@ export default function InvoiceDialog({ id, isAdmin, onClose }: Props) {
     onSuccess: () => { setReversing(null); setReason(""); refresh(); toast({ title: "Payment reversed" }); },
     onError: failed,
   });
+  const badDebt = useMutation({
+    mutationFn: (on: boolean) => api.put(`/api/fees/invoices/${id}`, { badDebt: on }),
+    onSuccess: (_d, on) => { refresh(); queryClient.invalidateQueries({ queryKey: ["/api/members"] }); toast({ title: on ? "Marked as bad debt" : "Bad debt cleared" }); },
+    onError: failed,
+  });
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -98,7 +103,18 @@ export default function InvoiceDialog({ id, isAdmin, onClose }: Props) {
             <div className="flex items-center gap-3 flex-wrap">
               <StatusBadge status={invoice.status} />
               <span className="text-sm">{formatMoney(invoice.paidMinor)} paid of {formatMoney(invoice.amountMinor)}</span>
+              {isAdmin && invoice.balanceMinor > 0 && (
+                <Button size="sm" variant="outline" className="ml-auto h-7 text-xs" disabled={badDebt.isPending} onClick={() => badDebt.mutate(!invoice.badDebt)} data-testid="button-toggle-bad-debt">
+                  {invoice.badDebt ? "Clear bad debt" : "Mark bad debt"}
+                </Button>
+              )}
             </div>
+            {invoice.imported && (
+              <div className="rounded-md border p-2 text-xs space-y-0.5" data-testid="invoice-import-info">
+                <p>Imported from Excel{invoice.sourceStatus ? <> · status in the sheet: <span className="font-medium">{invoice.sourceStatus}</span></> : null}</p>
+                {invoice.reviewNotes?.map((n) => <p key={n} className="text-amber-700 dark:text-amber-400">{n}</p>)}
+              </div>
+            )}
 
             <div className="space-y-2">
               <p className="text-sm font-medium">Payments</p>
@@ -106,7 +122,7 @@ export default function InvoiceDialog({ id, isAdmin, onClose }: Props) {
               {invoice.payments.map((p) => (
                 <div key={p._id} className="rounded-lg bg-muted p-3 text-sm flex items-start justify-between gap-3 flex-wrap" data-testid={`payment-${p.receiptKey}`}>
                   <div className="min-w-0">
-                    <p className="font-medium">{p.kind === "reversal" ? "Reversal " : ""}{formatMoney(p.amountMinor)}</p>
+                    <p className="font-medium">{p.kind === "reversal" ? "Reversal " : ""}{formatMoney(p.amountMinor)}{p.imported && <span className="ml-2 text-xs font-normal rounded bg-background px-1.5 py-0.5" data-testid={`badge-imported-${p.receiptKey}`}>Imported opening balance</span>}</p>
                     <p className="text-xs text-muted-foreground break-words">{[p.date, labelOf(p.method), p.reference, p.notes].filter(Boolean).join(" · ")}</p>
                     {p.reversed && <p className="text-xs text-destructive">Reversed</p>}
                   </div>

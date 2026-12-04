@@ -134,7 +134,12 @@ export const STAGE_TONES: Record<LeadStage, string> = {
 export const ENQUIRY_SOURCES = ["walk_in", "phone", "website", "referral", "social_media", "meta_ads", "instagram_ads", "google_ads", "whatsapp", "import", "other"] as const;
 export const CALL_OUTCOMES = ["connected", "no_answer", "busy", "wrong_number", "call_back"] as const;
 export const ADMISSION_STATUSES = ["applied", "approved", "rejected", "enrolled"] as const;
-export const INVOICE_STATUSES = ["pending", "partial", "paid", "overdue"] as const;
+export const INVOICE_STATUSES = ["pending", "partial", "paid", "overdue", "bad_debt"] as const;
+// The Fees filter in the academy's own words: an invoice with nothing paid yet is Unpaid.
+export const INVOICE_STATUS_OPTIONS = [
+  { value: "paid", label: "Paid" }, { value: "partial", label: "Partial" }, { value: "pending", label: "Unpaid" },
+  { value: "overdue", label: "Overdue" }, { value: "bad_debt", label: "Bad debts" },
+];
 export const PAYMENT_METHODS = ["cash", "upi", "bank_transfer", "card", "cheque", "other"] as const;
 export const LECTURE_STATUSES = ["scheduled", "completed", "cancelled"] as const;
 
@@ -210,10 +215,17 @@ export interface EnrolResult {
 }
 
 export interface FeePlan { _id: string; name: string; amountMinor: number; courseId?: Course | null; batchId?: Batch | null }
+// The Fees list adds the student's account details to each invoice (GET /api/fees/invoices).
+export interface InvoiceStudent { _id: string; username?: string; userId?: string; course?: string; joiningDate?: string }
 export interface Invoice {
   _id: string;
   invoiceKey: string;
-  studentId: string;
+  studentId: string | InvoiceStudent;
+  // From the student import: the sheet's status as written, and what didn't add up in its numbers.
+  imported?: boolean;
+  sourceStatus?: string;
+  badDebt?: boolean;
+  reviewNotes?: string[];
   studentName: string;
   title: string;
   amountMinor: number;
@@ -236,6 +248,8 @@ export interface Payment {
   notes?: string;
   recordedBy?: Person | null;
   reversed: boolean;
+  // The amount the student import brought in as already received: an opening balance.
+  imported?: boolean;
 }
 export interface InvoiceDetail extends Invoice { payments: Payment[] }
 // One student's account, from GET /api/fees/students/:id.
