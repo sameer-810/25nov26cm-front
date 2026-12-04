@@ -17,21 +17,21 @@ import { Badge } from "@/components/ui/badge";
 import { Bell, X, LogOut, ShieldAlert } from "lucide-react";
 import LoginPage from "@/pages/login";
 import DashboardPage from "@/pages/dashboard";
-import OrganizationsPage from "@/pages/organizations";
-import MembersPage from "@/pages/members";
-import AttendancePage from "@/pages/attendance";
-import LeavesPage from "@/pages/leaves";
-import SettingsPage from "@/pages/settings";
-import WhatsappNotificationsPage from "@/pages/whatsapp-notifications";
-import TimeTrackingPage from "@/pages/time-tracking";
-import ClassesPage from "@/pages/classes";
-import ActivityLogsPage from "@/pages/activity-logs";
-import ChatPage from "@/pages/chat";
-import DocumentTemplatesPage from "@/pages/document-templates";
-import DocumentsPage from "@/pages/documents";
-import RolesPermissionsPage from "@/pages/roles-permissions";
-import SalarySetupPage from "@/pages/salary-setup";
-import ReimbursementsPage from "@/pages/reimbursements";
+const OrganizationsPage = lazy(() => import("@/pages/organizations"));
+const MembersPage = lazy(() => import("@/pages/members"));
+const AttendancePage = lazy(() => import("@/pages/attendance"));
+const LeavesPage = lazy(() => import("@/pages/leaves"));
+const SettingsPage = lazy(() => import("@/pages/settings"));
+const WhatsappNotificationsPage = lazy(() => import("@/pages/whatsapp-notifications"));
+const TimeTrackingPage = lazy(() => import("@/pages/time-tracking"));
+const ClassesPage = lazy(() => import("@/pages/classes"));
+const ActivityLogsPage = lazy(() => import("@/pages/activity-logs"));
+const ChatPage = lazy(() => import("@/pages/chat"));
+const DocumentTemplatesPage = lazy(() => import("@/pages/document-templates"));
+const DocumentsPage = lazy(() => import("@/pages/documents"));
+const RolesPermissionsPage = lazy(() => import("@/pages/roles-permissions"));
+const SalarySetupPage = lazy(() => import("@/pages/salary-setup"));
+const ReimbursementsPage = lazy(() => import("@/pages/reimbursements"));
 import NotFound from "@/pages/not-found";
 // MCQ module is code-split so it only loads when visited.
 const McqRouter = lazy(() => import("@/mcq/McqRouter"));
@@ -138,7 +138,7 @@ function NotificationBell() {
         )}
       </Button>
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-80 max-h-96 overflow-y-auto bg-popover border rounded-lg shadow-lg z-50" data-testid="dropdown-notifications">
+        <div className="absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-2rem)] max-h-96 overflow-y-auto bg-popover border rounded-lg shadow-lg z-50" data-testid="dropdown-notifications">
           <div className="flex items-center justify-between p-3 border-b">
             <span className="font-medium text-sm">Notifications</span>
             <div className="flex items-center gap-1">
@@ -457,7 +457,7 @@ function AppLayout() {
 
   return (
     <SidebarProvider style={style as React.CSSProperties}>
-      <div className="flex h-screen w-full">
+      <div className="flex h-screen supports-[height:100dvh]:h-dvh w-full">
         <AppSidebar />
         <div className="flex flex-col flex-1 min-w-0">
           <ImpersonationBanner />
@@ -484,7 +484,7 @@ function AppLayout() {
           </header>
           {/* Room for the phone's bottom bar, so it never covers the end of a page. */}
           <main className="flex-1 overflow-auto bg-background max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
-            <AuthenticatedRouter />
+            <Suspense fallback={<McqFallback />}><AuthenticatedRouter /></Suspense>
           </main>
         </div>
       </div>
