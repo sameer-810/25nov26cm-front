@@ -118,6 +118,19 @@ interface Report {
   failed: { row: number; name: string; message: string }[];
 }
 
+// A student import is saved in batches, so no single request runs longer than a request may.
+const BATCH = 10;
+const COUNTS = ["valid", "created", "updated", "unchanged", "invoices", "incomplete", "discrepancies"] as const;
+const LISTS = ["warnings", "incompleteRows", "duplicates", "failed"] as const;
+function mergeReports(parts: Report[], base: Pick<Report, "total" | "duplicates" | "failed">): Report {
+  const merged: Report = { ...base, valid: 0, created: 0, updated: 0, unchanged: 0, invoices: 0, incomplete: 0, discrepancies: 0, warnings: [], incompleteRows: [], duplicates: [...base.duplicates], failed: [...base.failed] };
+  for (const part of parts) {
+    for (const key of COUNTS) merged[key] = (merged[key] || 0) + (part[key] || 0);
+    for (const key of LISTS) (merged[key] as unknown[]).push(...((part[key] as unknown[] | undefined) || []));
+  }
+  return merged;
+}
+
 async function saveSheet(rows: Record<string, string | number>[], fileName: string, sheetName: string) {
   const XLSX = await import("xlsx");
   const book = XLSX.utils.book_new();
@@ -145,6 +158,7 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: "memb
   const [map, setMap] = useState<Record<Field, string>>({} as Record<Field, string>);
   const [preview, setPreview] = useState<Report | null>(null);
   const [done, setDone] = useState<Report | null>(null);
+  const [progress, setProgress] = useState("");
 
   const reset = () => { setFileName(""); setHeaders([]); setSheet([]); setLines([]); setPreview(null); setDone(null); };
   const read = async (file: File) => {
@@ -184,7 +198,27 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: "memb
   const ready = !!sheet.length && !unmappedRequired.length && !noMatchColumn && !noIdentity;
 
   const run = useMutation({
-    mutationFn: (dryRun: boolean) => api.post<Report>(endpoint, { rows: mapped(), dryRun, ...(mode ? { mode } : {}), ...(isStudents ? { strict: !importAvailable, fileName } : {}) }),
+    mutationFn: async (dryRun: boolean) => {
+      const send = (rows: ReturnType<typeof mapped>, check: boolean) => api.post<Report>(endpoint, { rows, dryRun: check, ...(mode ? { mode } : {}), ...(isStudents ? { strict: !importAvailable, fileName } : {}) });
+      if (dryRun || !isStudents || !preview) return send(mapped(), dryRun);
+      // Rows the check blocked or found twice in the sheet are left out, so a later batch can't take
+      // a duplicate row for the student an earlier batch just created; they stay in the report.
+      const skip = new Set([...preview.failed, ...preview.duplicates].map((x) => x.row));
+      const rows = mapped().filter((r) => !skip.has(Number(r.row)));
+      const parts: Report[] = [];
+      try {
+        for (let i = 0; i < rows.length; i += BATCH) {
+          setProgress(`Importing ${Math.min(i + BATCH, rows.length)} of ${rows.length}…`);
+          parts.push(await send(rows.slice(i, i + BATCH), false));
+        }
+      } catch (err) {
+        const saved = parts.reduce((n, p) => n + (p.created || 0) + (p.updated || 0) + (p.unchanged || 0), 0);
+        throw new Error(`${(err as Error).message}. ${saved} rows were saved before this; import the same file again to finish (saved students are not added twice).`);
+      } finally {
+        setProgress("");
+      }
+      return mergeReports(parts, { total: preview.total, duplicates: preview.duplicates, failed: preview.failed });
+    },
     onSuccess: (report, dryRun) => {
       if (dryRun) { setPreview(report); return; }
       setDone(report);
@@ -281,7 +315,7 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: "memb
               {!done && (
                 <div className="flex gap-2 flex-wrap">
                   <Button variant="outline" disabled={!ready || run.isPending} onClick={() => run.mutate(true)} data-testid="button-members-check">{run.isPending && !preview ? "Checking rows…" : "Check Again"}</Button>
-                  <Button disabled={!preview || !preview.valid || run.isPending} onClick={() => run.mutate(false)} data-testid="button-members-import">{mode === "update" ? `Save ${preview?.changes?.length ?? ""} changes` : `Import ${preview ? preview.valid : ""} ${noun}`}</Button>
+                  <Button disabled={!preview || !preview.valid || run.isPending} onClick={() => run.mutate(false)} data-testid="button-members-import">{progress || (mode === "update" ? `Save ${preview?.changes?.length ?? ""} changes` : `Import ${preview ? preview.valid : ""} ${noun}`)}</Button>
                   {preview && !preview.valid && <p className="text-xs text-destructive self-center" data-testid="text-members-none-valid">No row can be imported yet: see the problems below.</p>}
                 </div>
               )}
