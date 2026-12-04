@@ -33,13 +33,13 @@ const MEMBER_FIELDS: FieldSpec[] = [
   { key: "status", label: "Status (Active / Inactive)", guesses: ["status", "account status", "active"] },
   { key: "location", label: "Location (Default / Required / Not required)", guesses: ["location", "location rule"] },
 ];
-// The student sheet as academies keep it: login, who, contact, and fees. Nothing is required on its own:
-// a row needs a username or a name, and anything missing can be added later on the profile.
+// The student sheet as academies keep it: login, who, contact, and fees. Username, password and name are
+// required (a row missing one is held back); every other cell may be empty and filled in later on the profile.
 const STUDENT_FIELDS: FieldSpec[] = [
   { ...USER_ID, label: "Student ID (blank: next number from Settings)", guesses: [...USER_ID.guesses.filter((g) => g !== "user id" && g !== "userid")] },
-  { key: "username", label: "Username (the student's login)", guesses: ["username", "user name", "login", "login id", "user_name", "user id", "userid"] },
-  { key: "password", label: "Password", guesses: ["password", "initial password", "pass"] },
-  { key: "name", label: "Full name", guesses: ["name", "full name", "student name", "student"] },
+  { key: "username", label: "Username (the student's login)", required: true, guesses: ["username", "user name", "login", "login id", "user_name", "user id", "userid"] },
+  { key: "password", label: "Password", required: true, guesses: ["password", "initial password", "pass"] },
+  { key: "name", label: "Full name", required: true, guesses: ["name", "full name", "student name", "student"] },
   { key: "phone", label: "Contact", guesses: ["contact", "phone", "mobile", "phone number", "contact number", "mobile number"] },
   { key: "whatsapp", label: "WhatsApp", guesses: ["whatsapp", "whatsapp number", "whats app", "student whatsapp"] },
   { key: "location", label: "Location", guesses: ["location", "city", "branch", "address"] },
@@ -194,8 +194,7 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: "memb
   }));
   const unmappedRequired = FIELDS.filter((f) => f.required && !mappedFields.includes(f));
   const noMatchColumn = mode === "update" && !mappedFields.some((f) => MATCH_KEYS.includes(f.key));
-  const noIdentity = isStudents && !mappedFields.some((f) => f.key === "username" || f.key === "name");
-  const ready = !!sheet.length && !unmappedRequired.length && !noMatchColumn && !noIdentity;
+  const ready = !!sheet.length && !unmappedRequired.length && !noMatchColumn;
 
   const run = useMutation({
     mutationFn: async (dryRun: boolean) => {
@@ -294,7 +293,6 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: "memb
               </div>
               {!!unmappedRequired.length && <p className="text-sm text-destructive" data-testid="text-members-map-missing">Choose a column for: {unmappedRequired.map((f) => f.label).join(", ")}</p>}
               {noMatchColumn && <p className="text-sm text-destructive" data-testid="text-members-map-missing">Choose a column for User ID, email or phone, so each row can be matched to a person.</p>}
-              {noIdentity && <p className="text-sm text-destructive" data-testid="text-members-map-missing">Choose a column for Username or Full name, so each student can be identified.</p>}
               {isStudents && (
                 <div className="space-y-1">
                   <div className="flex items-start gap-2">
