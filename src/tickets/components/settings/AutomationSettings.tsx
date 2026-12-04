@@ -11,6 +11,7 @@ import { useSettingsCrud } from "@/tickets/lib/useSettingsCrud";
 import { useTicketMeta } from "@/tickets/lib/useTicketMeta";
 import { actionOptions, ACTIONS } from "@/tickets/lib/actions";
 import { capitalize } from "@/tickets/lib/types";
+import { formatDateTime } from "@/lib/utils";
 
 interface Automation {
   _id: string;
@@ -187,7 +188,7 @@ export default function AutomationSettings() {
             <p key={run._id} className="flex gap-2 flex-wrap">
               <Badge variant={run.status === "failed" ? "destructive" : "secondary"}>{capitalize(run.status)}</Badge>
               <span>{run.automationId?.name}</span>
-              <span className="text-muted-foreground">{run.ticketId?.ticketKey} · {new Date(run.createdAt).toLocaleString()}</span>
+              <span className="text-muted-foreground">{run.ticketId?.ticketKey} · {formatDateTime(run.createdAt)}</span>
               {run.error && <span className="text-destructive">{run.error}</span>}
             </p>
           ))}

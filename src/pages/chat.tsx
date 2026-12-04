@@ -32,6 +32,7 @@ import {
   Search,
   ArrowLeft,
 } from "lucide-react";
+import { formatClock } from "@/lib/utils";
 
 function formatTime(dateStr: string) {
   const d = new Date(dateStr);
@@ -39,7 +40,7 @@ function formatTime(dateStr: string) {
   const diffMs = now.getTime() - d.getTime();
   const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
   if (diffDays === 0) {
-    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return formatClock(d);
   }
   if (diffDays === 1) return "Yesterday";
   if (diffDays < 7) return d.toLocaleDateString([], { weekday: "short" });

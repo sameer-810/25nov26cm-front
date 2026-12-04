@@ -1,5 +1,6 @@
 import { eventText } from "@/tickets/lib/events";
 import type { TicketEvent } from "@/tickets/lib/types";
+import { formatDateTime } from "@/lib/utils";
 
 interface Props {
   events: TicketEvent[];
@@ -17,7 +18,7 @@ export default function ActivityTab({ events, statusLabel }: Props) {
       {[...events].reverse().map((event) => (
         <li key={event._id} className="text-sm">
           <span className="font-medium">{event.actorName}</span> {text(event)}
-          <span className="block text-xs text-muted-foreground">{new Date(event.createdAt).toLocaleString()}</span>
+          <span className="block text-xs text-muted-foreground">{formatDateTime(event.createdAt)}</span>
         </li>
       ))}
     </ol>

@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api";
-import { getInitials } from "@/lib/utils";
+import { getInitials, formatTime12 } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
@@ -703,7 +703,7 @@ export default function MembersPage() {
                           data-testid={`checkbox-schedule-create-${p._id}`}
                         />
                         <span className="text-sm">{p.name}</span>
-                        <span className="text-xs text-muted-foreground">({p.startTime}–{p.endTime})</span>
+                        <span className="text-xs text-muted-foreground">({formatTime12(p.startTime)}–{formatTime12(p.endTime)})</span>
                       </label>
                     ))}
                   </div>
@@ -1016,7 +1016,7 @@ export default function MembersPage() {
                         data-testid={`checkbox-schedule-edit-${p._id}`}
                       />
                       <span className="text-sm">{p.name}</span>
-                      <span className="text-xs text-muted-foreground">({p.startTime}–{p.endTime})</span>
+                      <span className="text-xs text-muted-foreground">({formatTime12(p.startTime)}–{formatTime12(p.endTime)})</span>
                     </label>
                   ))}
                 </div>

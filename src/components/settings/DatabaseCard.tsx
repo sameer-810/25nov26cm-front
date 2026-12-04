@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Database, CheckCircle2, XCircle } from "lucide-react";
 import MigrationPanel from "@/components/settings/MigrationPanel";
+import { formatDateTime } from "@/lib/utils";
 
 export interface DatabaseSettings {
   mode: "shared" | "dedicated";
@@ -93,7 +94,7 @@ export default function DatabaseCard() {
             <dt className="text-muted-foreground">Last connection test</dt>
             <dd data-testid="text-database-last-test">
               {data.lastTest
-                ? <span className={data.lastTest.ok ? "text-green-700 dark:text-green-400" : "text-destructive"}>{data.lastTest.ok ? "Passed" : "Failed"} · {new Date(data.lastTest.at).toLocaleString()}</span>
+                ? <span className={data.lastTest.ok ? "text-green-700 dark:text-green-400" : "text-destructive"}>{data.lastTest.ok ? "Passed" : "Failed"} · {formatDateTime(data.lastTest.at)}</span>
                 : "Not tested yet"}
             </dd>
           </div>

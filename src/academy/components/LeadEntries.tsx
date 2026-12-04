@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { labelOf, type EnquiryNote, type NoteKind } from "@/academy/lib/academy";
+import { formatDateTime } from "@/lib/utils";
 
 // People write notes, calls and discussions; the rest are recorded automatically and never change.
 export const EDITABLE_KINDS: NoteKind[] = ["note", "call", "discussion"];
@@ -67,7 +68,7 @@ export default function LeadEntries({ notes, kinds, empty, canEdit, onEdit }: Pr
               <p className="whitespace-pre-wrap break-words">{n.body}</p>
             )}
             <p className="text-xs text-muted-foreground mt-1">
-              {n.authorName} · {new Date(n.createdAt).toLocaleString()}{n.editedAt ? " · edited" : ""}
+              {n.authorName} · {formatDateTime(n.createdAt)}{n.editedAt ? " · edited" : ""}
             </p>
           </li>
         );

@@ -1,5 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { capitalize, countdown, PRIORITY_CLASSES, type Ticket } from "@/tickets/lib/types";
+import { formatDateTime } from "@/lib/utils";
 
 // Priority and the two deadlines. A clock shows its time left only while it runs.
 export default function StatusCard({ ticket }: { ticket: Ticket }) {
@@ -25,7 +26,7 @@ export default function StatusCard({ ticket }: { ticket: Ticket }) {
               <span className="text-muted-foreground">{clock.label}</span>
               <span className={`text-right ${running && !clock.done && left?.overdue ? "text-destructive font-medium" : ""}`} data-testid={clock.id}>
                 {!clock.due ? "No deadline" : clock.done || (running ? left?.text : stoppedText)}
-                {clock.due && <span className="block text-xs text-muted-foreground font-normal">{new Date(clock.due).toLocaleString()}</span>}
+                {clock.due && <span className="block text-xs text-muted-foreground font-normal">{formatDateTime(clock.due)}</span>}
               </span>
             </div>
           );

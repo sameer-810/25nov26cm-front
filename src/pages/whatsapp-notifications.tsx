@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { MessageCircle, Send, CheckCheck, ExternalLink, Phone, User, Calendar, SendHorizonal, Trash2, Filter } from "lucide-react";
+import { formatTime12 } from "@/lib/utils";
 
 function formatWhatsappLink(phone: string, message: string): string {
   const cleaned = phone.replace(/[^+\d]/g, "");
@@ -290,7 +291,7 @@ export default function WhatsappNotificationsPage() {
                         </Badge>
                         <span className="text-xs text-muted-foreground flex items-center gap-1">
                           <Calendar className="w-3 h-3" />
-                          {n.date} at {n.time}
+                          {n.date} at {formatTime12(n.time)}
                         </span>
                       </div>
 

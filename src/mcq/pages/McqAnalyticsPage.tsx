@@ -16,6 +16,7 @@ import { pctOf, type McqStudentDetail, type McqTeacherPerformance } from "@/mcq/
 import { StatCard } from "@/components/stat-card";
 import StudentReportsTable, { useStudentPerformance } from "@/mcq/components/StudentReportsTable";
 import { periodLabels, type Period } from "@/mcq/components/PeriodSelect";
+import { formatDateTime } from "@/lib/utils";
 
 const scoreBadge = (score: number): "default" | "secondary" | "destructive" => (score >= 80 ? "default" : score >= 60 ? "secondary" : "destructive");
 
@@ -155,7 +156,7 @@ export default function McqAnalyticsPage() {
                         </div>
                         <div className="flex items-center gap-4 text-xs text-muted-foreground">
                           <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />{new Date(a.startedAt).toLocaleDateString()}</span>
-                          {isSubmitted ? <span className="flex items-center gap-1"><CheckCircle className="w-3 h-3 text-green-500" />Submitted {new Date(a.submittedAt!).toLocaleString()}</span> : <span className="flex items-center gap-1"><XCircle className="w-3 h-3 text-orange-500" />Not submitted</span>}
+                          {isSubmitted ? <span className="flex items-center gap-1"><CheckCircle className="w-3 h-3 text-green-500" />Submitted {formatDateTime(a.submittedAt!)}</span> : <span className="flex items-center gap-1"><XCircle className="w-3 h-3 text-orange-500" />Not submitted</span>}
                         </div>
                         {isSubmitted && (
                           <div className="flex items-center gap-3">

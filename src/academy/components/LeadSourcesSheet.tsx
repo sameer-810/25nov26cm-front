@@ -12,6 +12,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useMcqApi } from "@/mcq/lib/api";
 import { labelOf, type LeadTemplate } from "@/academy/lib/academy";
+import { formatDateTime } from "@/lib/utils";
 
 const KEY = "/api/lead-integrations";
 const TEMPLATES = ["/api/enquiries", "templates"];
@@ -137,7 +138,7 @@ export default function LeadSourcesSheet({ open, onOpenChange }: { open: boolean
           )}
 
           {item?.lastError && <p className="text-sm text-destructive">Last error: {item.lastError}</p>}
-          {item?.lastReceivedAt && <p className="text-sm text-muted-foreground">Last lead received {new Date(item.lastReceivedAt).toLocaleString()}</p>}
+          {item?.lastReceivedAt && <p className="text-sm text-muted-foreground">Last lead received {formatDateTime(item.lastReceivedAt)}</p>}
 
           <LeadRotationCard />
 
@@ -163,7 +164,7 @@ export default function LeadSourcesSheet({ open, onOpenChange }: { open: boolean
             {events?.map((event) => (
               <div key={event._id} className="text-xs" data-testid={`lead-event-${event.status}`}>
                 <span className="font-medium">{labelOf(event.status)}</span>
-                {` · ${event.integrationId?.provider || ""} · ${event.enquiryId?.name || event.error || ""} · ${new Date(event.createdAt).toLocaleString()}`}
+                {` · ${event.integrationId?.provider || ""} · ${event.enquiryId?.name || event.error || ""} · ${formatDateTime(event.createdAt)}`}
                 {event.status === "failed" && event.integrationId?.provider === "meta" && (
                   <Button size="sm" variant="ghost" className="h-6 px-2 text-xs ml-1" disabled={retry.isPending} onClick={() => retry.mutate(event._id)} data-testid={`button-retry-${event._id}`}>Retry</Button>
                 )}

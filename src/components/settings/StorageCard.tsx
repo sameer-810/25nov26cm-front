@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ImageIcon } from "lucide-react";
+import { formatDateTime } from "@/lib/utils";
 
 interface StorageSettings {
   configured: boolean;
@@ -70,7 +71,7 @@ export default function StorageCard() {
         </div>
         {data.lastTest && (
           <p className={`text-xs ${data.lastTest.ok ? "text-green-700 dark:text-green-400" : "text-destructive"}`} data-testid="text-storage-last-test">
-            Connection {data.lastTest.ok ? "working" : "failed"} · checked {new Date(data.lastTest.at).toLocaleString()}
+            Connection {data.lastTest.ok ? "working" : "failed"} · checked {formatDateTime(data.lastTest.at)}
           </p>
         )}
 

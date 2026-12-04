@@ -11,6 +11,7 @@ import { addDays, dayLabel, featureOn, localToday, mondayOf, nameOf, weekOf, typ
 import { ListState, StatusBadge } from "@/academy/components/common";
 import LectureDialog from "@/academy/components/LectureDialog";
 import LectureAttendanceDialog from "@/academy/components/LectureAttendanceDialog";
+import { formatTime12 } from "@/lib/utils";
 
 const isLink = (room: string) => /^https?:\/\//i.test(room);
 
@@ -63,7 +64,7 @@ export default function LecturesPage() {
                 {items.map((lecture) => (
                   <Card key={lecture._id} data-testid={`card-lecture-${lecture._id}`}>
                     <CardContent className="p-3 space-y-1">
-                      <p className="text-xs font-mono text-muted-foreground">{lecture.startTime} to {lecture.endTime}</p>
+                      <p className="text-xs font-mono text-muted-foreground">{formatTime12(lecture.startTime)} to {formatTime12(lecture.endTime)}</p>
                       {canManage ? (
                         <button type="button" className="font-medium text-sm text-left hover:underline break-words" onClick={() => setEditing(lecture)} data-testid={`button-edit-lecture-${lecture._id}`}>{lecture.title}</button>
                       ) : (

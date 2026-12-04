@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMcqApi } from "@/mcq/lib/api";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatDateTime } from "@/lib/utils";
 
 interface Revision { version: number; action: string; fields: string[]; changedByName: string; changedAt: string; before?: Record<string, unknown> }
 
@@ -29,7 +30,7 @@ export default function VersionHistoryDialog({ url, title, onClose }: { url: str
             {data.map((r) => (
               <li key={r.version} className="py-2 space-y-0.5">
                 <p><span className="font-medium">Version {r.version}</span> · {r.action}{r.fields.length ? `: ${named(r.fields)}` : ""}</p>
-                <p className="text-xs text-muted-foreground">{r.changedByName} · {new Date(r.changedAt).toLocaleString()}</p>
+                <p className="text-xs text-muted-foreground">{r.changedByName} · {formatDateTime(r.changedAt)}</p>
                 {typeof r.before?.questionText === "string" && r.fields.includes("questionText") && (
                   <p className="text-xs text-muted-foreground break-words">Before: {r.before.questionText}</p>
                 )}

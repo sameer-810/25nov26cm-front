@@ -8,7 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
-import { getInitials } from "@/lib/utils";
+import { getInitials, formatDateTime } from "@/lib/utils";
 import { hasMcqAccess } from "@/mcq/lib/roles";
 import { canSeeMembers, canSeeShared, canUseAcademy, canUseAcademyPage, canUseCrm, canUseProgress, canUseTickets, canUseTimeTracking, featureOn, memberHasAttendance, permitted } from "@/academy/lib/academy";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -169,7 +169,7 @@ function NotificationBell() {
                       <p className="font-medium text-xs">{n.title}</p>
                       <p className="text-xs text-muted-foreground mt-0.5">{n.message}</p>
                       <p className="text-[10px] text-muted-foreground mt-1">
-                        {new Date(n.createdAt).toLocaleString()}
+                        {formatDateTime(n.createdAt)}
                       </p>
                     </div>
                   </div>

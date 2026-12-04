@@ -8,6 +8,7 @@ import { downloadFile } from "@/mcq/lib/api";
 import type { TicketControls } from "@/tickets/lib/useTicketDetail";
 import type { TicketMeta } from "@/tickets/lib/types";
 import Composer from "@/tickets/components/detail/Composer";
+import { formatDateTime } from "@/lib/utils";
 
 interface Props {
   controls: TicketControls;
@@ -54,7 +55,7 @@ export default function DetailsTab({ controls, meta }: Props) {
                   <p className="text-xs text-muted-foreground flex items-center gap-1 flex-wrap">
                     {event.kind === "note" && <Lock className="w-3 h-3" />}
                     <span className="font-medium text-foreground">{event.actorName}</span>
-                    {event.kind === "note" && "internal note"} · {new Date(event.createdAt).toLocaleString()}
+                    {event.kind === "note" && "internal note"} · {formatDateTime(event.createdAt)}
                   </p>
                   <p className="mt-2 text-sm whitespace-pre-wrap break-words">{event.body}</p>
                   {event.attachments.map((file) => (

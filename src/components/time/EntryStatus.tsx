@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { History } from "lucide-react";
+import { formatDateTime } from "@/lib/utils";
 
 export interface HistoryItem { action: string; byName?: string; note?: string; at: string }
 export interface TimeEntryRow {
@@ -62,7 +63,7 @@ export function EntryHistory({ entry }: { entry: TimeEntryRow }) {
           {entry.history.map((h, i) => (
             <li key={i}>
               <span className="font-medium text-foreground">{ACTIONS[h.action] || h.action}</span>
-              {h.byName ? ` by ${h.byName}` : ""} · {new Date(h.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short", hour12: true })}
+              {h.byName ? ` by ${h.byName}` : ""} · {formatDateTime(h.at, { dateStyle: "medium" })}
               {h.note ? ` — ${h.note}` : ""}
             </li>
           ))}

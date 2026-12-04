@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useMcqApi } from "@/mcq/lib/api";
-import { formatTime12 } from "@/lib/utils";
+import { formatTime12, formatDateTime } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -135,7 +135,7 @@ export default function LectureAttendanceDialog({ lecture, onClose }: { lecture:
                     </div>
                     {r.method && r.markedAt && (
                       <p className="text-[11px] text-muted-foreground">
-                        {r.method === "checkin" ? "Decided on check-in" : "Marked by hand"}{r.markedBy ? ` by ${nameOf(r.markedBy)}` : ""} · {new Date(r.markedAt).toLocaleString()}
+                        {r.method === "checkin" ? "Decided on check-in" : "Marked by hand"}{r.markedBy ? ` by ${nameOf(r.markedBy)}` : ""} · {formatDateTime(r.markedAt)}
                       </p>
                     )}
                     {(r.status === "absent" || r.status === "rejected") && (r.makeup ? (

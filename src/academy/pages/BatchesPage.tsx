@@ -18,6 +18,7 @@ import { nameOf, peopleOptions, toOptions, type Batch, type BatchStatus, type Co
 import { ListState, Picker, StatusBadge } from "@/academy/components/common";
 import { BatchEndDate, needsEndDate } from "@/academy/components/BatchEndDate";
 import { ScheduleField, scheduleError } from "@/academy/components/ScheduleField";
+import { formatTimesIn } from "@/lib/utils";
 
 const STATUSES: BatchStatus[] = ["upcoming", "active", "completed", "cancelled"];
 const TONE: Partial<Record<BatchStatus, string>> = { upcoming: "bg-chart-1/10 text-chart-1", active: "bg-chart-2/10 text-chart-2" };
@@ -195,7 +196,7 @@ export default function BatchesPage() {
                 </div>
                 <div className="flex items-center gap-x-4 gap-y-1 flex-wrap text-xs text-muted-foreground">
                   <span>{b.startDate} to {b.endDate}</span>
-                  {b.schedule && <span>{b.schedule}</span>}
+                  {b.schedule && <span>{formatTimesIn(b.schedule)}</span>}
                   <span className="inline-flex items-center gap-1"><Users className="w-3.5 h-3.5" />{b.students?.length || 0} {b.students?.length === 1 ? "student" : "students"}</span>
                 </div>
                 <p className="text-xs text-muted-foreground" data-testid={`text-batch-syllabus-${b._id}`}>

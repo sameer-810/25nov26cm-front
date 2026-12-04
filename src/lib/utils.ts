@@ -25,10 +25,31 @@ export function localDateString(date: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
-// "13:25" -> "1:25 PM". Anything that isn't HH:MM is returned as it is.
+// "13:25" -> "1:25 PM", "13:25:09" -> "1:25:09 PM". Anything else is returned as it is.
 export function formatTime12(hhmm: string | null | undefined): string {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(hhmm || "");
+  const match = /^(\d{1,2}):(\d{2})(:\d{2})?$/.exec(hhmm || "");
   if (!match) return hhmm || "";
   const hours = Number(match[1]);
-  return `${hours % 12 || 12}:${match[2]} ${hours < 12 ? "AM" : "PM"}`;
+  return `${hours % 12 || 12}:${match[2]}${match[3] || ""} ${hours < 12 ? "AM" : "PM"}`;
+}
+
+// "HH:MM-HH:MM" ranges inside text, e.g. a batch schedule "Mon, Wed 15:30-16:30" -> "Mon, Wed 3:30 PM-4:30 PM".
+export const formatTimesIn = (text: string | null | undefined): string =>
+  (text || "").replace(/\b(\d{1,2}:\d{2})\b/g, (t) => formatTime12(t));
+
+const toDate = (value: string | number | Date | null | undefined) => (value instanceof Date ? value : new Date(value ?? ""));
+
+// The time of an instant on the user's clock, 12-hour: "3:05 PM" (or "3:05:09 PM").
+export function formatClock(value: string | number | Date | null | undefined, withSeconds = false): string {
+  const d = toDate(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return formatTime12(`${d.getHours()}:${pad(d.getMinutes())}${withSeconds ? `:${pad(d.getSeconds())}` : ""}`);
+}
+
+// Date in the user's locale followed by the 12-hour time: "4/12/2026, 3:05 PM".
+export function formatDateTime(value: string | number | Date | null | undefined, dateOptions?: Intl.DateTimeFormatOptions): string {
+  const d = toDate(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.toLocaleDateString(undefined, dateOptions)}, ${formatClock(d)}`;
 }

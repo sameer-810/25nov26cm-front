@@ -15,6 +15,7 @@ import { useMcqApi } from "@/mcq/lib/api";
 import type { McqExternalAttempt } from "@/mcq/lib/types";
 import ExternalStudentsPanel from "@/mcq/components/ExternalStudentsPanel";
 import { useClampPage } from "@/mcq/lib/usePagination";
+import { formatDateTime, formatClock } from "@/lib/utils";
 
 interface ListResponse {
   attempts: McqExternalAttempt[];
@@ -72,7 +73,7 @@ function ExternalAttemptsPanel() {
       Percentage: `${a.avgPercentage}%`,
       Warnings: a.warningCount,
       Status: a.status,
-      "Submitted At": new Date(a.submittedAt).toLocaleString(),
+      "Submitted At": formatDateTime(a.submittedAt),
     }));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), "External Results");
@@ -128,7 +129,7 @@ function ExternalAttemptsPanel() {
                     <td className="py-3 px-4 text-center"><Badge variant="secondary" className={a.avgPercentage >= 70 ? "bg-chart-2/10 text-chart-2" : a.avgPercentage >= 40 ? "bg-amber-500/10 text-amber-600" : "bg-destructive/10 text-destructive"}>{a.avgPercentage}%</Badge></td>
                     <td className="py-3 px-4 text-center">{a.warningCount > 0 ? <Badge variant="secondary" className="bg-amber-500/10 text-amber-600">{a.warningCount}</Badge> : <span className="text-muted-foreground text-xs">0</span>}</td>
                     <td className="py-3 px-4 text-center"><Badge variant="secondary" className={a.status === "COMPLETED" ? "bg-chart-2/10 text-chart-2" : "bg-destructive/10 text-destructive"}>{a.status === "COMPLETED" ? "Completed" : "Terminated"}</Badge></td>
-                    <td className="py-3 px-4 text-center whitespace-nowrap text-xs text-muted-foreground">{new Date(a.submittedAt).toLocaleDateString()}<br /><span className="text-[11px]">{new Date(a.submittedAt).toLocaleTimeString()}</span></td>
+                    <td className="py-3 px-4 text-center whitespace-nowrap text-xs text-muted-foreground">{new Date(a.submittedAt).toLocaleDateString()}<br /><span className="text-[11px]">{formatClock(a.submittedAt, true)}</span></td>
                     <td className="py-3 px-4 text-center">
                       <AlertDialog>
                         <AlertDialogTrigger asChild><Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" data-testid={`button-delete-${a._id}`}><Trash2 className="w-4 h-4" /></Button></AlertDialogTrigger>

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { filenameFromDisposition } from "../src/lib/disposition.ts";
 import { groupReactions } from "../src/lib/reactions.ts";
 import { isLocationRequired } from "../src/lib/geolocation.ts";
-import { localDateString } from "../src/lib/utils.ts";
+import { localDateString, formatTime12, formatTimesIn, formatClock } from "../src/lib/utils.ts";
 import { parseBulkQuestions } from "../src/mcq/lib/parseQuestions.ts";
 import { pctOf, scoreVariant } from "../src/mcq/lib/types.ts";
 import { assetUrl } from "../src/lib/asset-url.ts";
@@ -121,5 +121,17 @@ describe("score helpers", () => {
     assert.equal(scoreVariant(70), "default");
     assert.equal(scoreVariant(40), "secondary");
     assert.equal(scoreVariant(39), "destructive");
+  });
+});
+
+describe("12-hour times", () => {
+  test("HH:MM and HH:MM:SS become h:mm AM/PM", () => {
+    assert.equal(formatTime12("00:05"), "12:05 AM");
+    assert.equal(formatTime12("12:00"), "12:00 PM");
+    assert.equal(formatTime12("13:25:09"), "1:25:09 PM");
+    assert.equal(formatTime12("not a time"), "not a time");
+    assert.equal(formatTimesIn("Mon, Wed 15:30-16:30"), "Mon, Wed 3:30 PM-4:30 PM");
+    assert.equal(formatClock(new Date(2026, 0, 1, 21, 7, 3), true), "9:07:03 PM");
+    assert.equal(formatClock("garbage"), "");
   });
 });

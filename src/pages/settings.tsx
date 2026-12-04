@@ -27,6 +27,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import DocumentTemplatesPage from "@/pages/document-templates";
 import RolesPermissionsPage from "@/pages/roles-permissions";
 import SalarySetupPage from "@/pages/salary-setup";
+import { formatTime12 } from "@/lib/utils";
 
 function OrganizationAssetsCard({ token }: { token: string }) {
   const { toast } = useToast();
@@ -1158,13 +1159,13 @@ export default function SettingsPage() {
                         <div className="flex items-center gap-2 mb-1">
                           <p className="font-medium text-sm" data-testid={`text-session-name-${p._id}`}>{p.name}</p>
                           <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded">
-                            {p.startTime} — {p.endTime}
+                            {formatTime12(p.startTime)} — {formatTime12(p.endTime)}
                           </span>
                         </div>
                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                          <span>Late after: {p.lateThreshold}</span>
-                          <span>Cutoff: {p.attendanceCutoffTime}</span>
-                          <span>Auto-approval: {p.autoApprovalTime}</span>
+                          <span>Late after: {formatTime12(p.lateThreshold)}</span>
+                          <span>Cutoff: {formatTime12(p.attendanceCutoffTime)}</span>
+                          <span>Auto-approval: {formatTime12(p.autoApprovalTime)}</span>
                           <span>Auto-absent: {p.autoAbsentEnabled ? "On" : "Off"}</span>
                         </div>
                         <div className="flex items-center gap-2 mt-2">

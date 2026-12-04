@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import type { CourseTopic } from "@/academy/lib/academy";
+import { formatTime12 } from "@/lib/utils";
 
 export interface BatchSyllabus {
   batch: { _id: string; batchName: string; courseId: string };
@@ -52,7 +53,7 @@ export default function BatchLectureTopics({ progress, topics }: { progress: Bat
               <li key={l._id} className="rounded-md border p-2.5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="font-medium">Lecture {String(i + 1).padStart(2, "0")} – {l.title}</span>
-                  <span className="text-xs text-muted-foreground">{l.date} {l.startTime} · {nameOf(l.teacherId)} · {l.taught ? "Taught" : "Planned"}</span>
+                  <span className="text-xs text-muted-foreground">{l.date} {formatTime12(l.startTime)} · {nameOf(l.teacherId)} · {l.taught ? "Taught" : "Planned"}</span>
                 </div>
                 {l.topicIds.length || l.customTopics?.length ? (
                   <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-muted-foreground">

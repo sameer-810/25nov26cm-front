@@ -11,6 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DATABASE_KEY, type DatabaseSettings } from "@/components/settings/DatabaseCard";
+import { formatDateTime, formatClock } from "@/lib/utils";
 
 interface PlanRow { model: string; coll: string; scope: string; total: number; copied: number; done: boolean }
 interface CheckRow { coll: string; ok: boolean; source?: number; destination?: number; problems: string[] }
@@ -115,13 +116,13 @@ export default function MigrationPanel({ settings }: { settings: DatabaseSetting
           <p className="font-medium">{m.verification.ok ? "Verification passed" : "Verification found differences"} · {m.verification.sourceTotal} source / {m.verification.destinationTotal} destination records</p>
           {m.verification.collections.filter((c) => !c.ok).map((c) => <p key={c.coll} className="text-destructive">{c.coll}: {c.problems.join("; ")}</p>)}
           {m.verification.relationships.filter((r) => !r.ok).map((r) => <p key={`${r.coll}.${r.path}`} className="text-destructive">{r.coll}.{r.path} → {r.target}: {r.destinationOutside - r.sourceOutside} broken links</p>)}
-          <p className="text-xs text-muted-foreground">Checked {new Date(m.verification.at).toLocaleString()}: record counts, missing and extra records, sample records, required fields, indexes and links.</p>
+          <p className="text-xs text-muted-foreground">Checked {formatDateTime(m.verification.at)}: record counts, missing and extra records, sample records, required fields, indexes and links.</p>
         </div>
       )}
       {m?.error && <p className="text-sm text-destructive" role="alert">{m.error}</p>}
       {m && m.log.length > 0 && (
         <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">Migration log</summary>
-          <ul className="mt-1 space-y-0.5">{m.log.slice(-10).map((l, i) => <li key={i}>{new Date(l.at).toLocaleTimeString()} · {l.message}</li>)}</ul>
+          <ul className="mt-1 space-y-0.5">{m.log.slice(-10).map((l, i) => <li key={i}>{formatClock(l.at, true)} · {l.message}</li>)}</ul>
         </details>
       )}
 

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PERMISSION_LABELS, type Permission } from "@/components/sharing/ShareDialog";
+import { formatTime12 } from "@/lib/utils";
 
 interface ShareInfo { shareId: string; permission: Permission; sharedByName: string; sharedAt: string }
 interface SharedLecture extends ShareInfo { _id: string; title: string; date: string; startTime: string; endTime: string; status: string; batchName: string; teacherName: string }
@@ -39,7 +40,7 @@ function LectureView({ id, onClose }: { id: string; onClose: () => void }) {
         </DialogHeader>
         {error ? <p className="text-sm text-destructive">{(error as Error).message}</p> : !data ? <Skeleton className="h-24 w-full" /> : (
           <dl className="text-sm space-y-1" data-testid="shared-lecture-detail">
-            <div><dt className="inline font-medium">When: </dt><dd className="inline">{data.date}, {data.startTime} to {data.endTime}</dd></div>
+            <div><dt className="inline font-medium">When: </dt><dd className="inline">{data.date}, {formatTime12(data.startTime)} to {formatTime12(data.endTime)}</dd></div>
             <div><dt className="inline font-medium">Batch: </dt><dd className="inline">{data.batchId?.batchName || "-"} · {data.teacherId ? `${data.teacherId.firstName} ${data.teacherId.lastName}` : ""}</dd></div>
             {data.room && <div><dt className="inline font-medium">Room: </dt><dd className="inline break-all">{data.room}</dd></div>}
             {(data.subject || data.portion) && <div><dt className="inline font-medium">Portion: </dt><dd className="inline">{[data.subject, data.portion].filter(Boolean).join(" · ")}</dd></div>}
@@ -77,7 +78,7 @@ export default function SharedPage() {
                   {data.lectures.map((l) => (
                     <li key={l.shareId} className="py-2 space-y-0.5">
                       <button type="button" className="text-sm font-medium text-left hover:underline" onClick={() => setLectureId(l._id)} data-testid={`button-shared-lecture-${l._id}`}>{l.title}</button>
-                      <p className="text-xs text-muted-foreground">{l.date} · {l.startTime} to {l.endTime} · {l.batchName} · {l.teacherName}</p>
+                      <p className="text-xs text-muted-foreground">{l.date} · {formatTime12(l.startTime)} to {formatTime12(l.endTime)} · {l.batchName} · {l.teacherName}</p>
                       <Shared s={l} />
                     </li>
                   ))}

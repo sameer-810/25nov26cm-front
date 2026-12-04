@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiFetch, safeJson } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
-import { localDateString } from "@/lib/utils";
+import { localDateString, formatDateTime } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -41,7 +41,7 @@ const resultLabels: Record<string, { label: string; className: string }> = {
   rejected: { label: "Not applied", className: "bg-destructive/10 text-destructive" },
 };
 
-const formatDateTime = (value?: string) => (value ? new Date(value).toLocaleString() : "Never");
+const lastSeen = (value?: string) => (value ? formatDateTime(value) : "Never");
 
 // Fingerprint machines and their punch log, for the organization's admin.
 export function BiometricPanel({ token }: { token: string }) {
@@ -136,8 +136,8 @@ export function BiometricPanel({ token }: { token: string }) {
                         <p className="font-medium">{d.name || d.serial}</p>
                         {d.name && <p className="text-xs text-muted-foreground">{d.serial}</p>}
                       </TableCell>
-                      <TableCell className="text-muted-foreground text-sm">{formatDateTime(d.lastSeenAt)}</TableCell>
-                      <TableCell className="text-muted-foreground text-sm">{formatDateTime(d.lastPunchAt)}</TableCell>
+                      <TableCell className="text-muted-foreground text-sm">{lastSeen(d.lastSeenAt)}</TableCell>
+                      <TableCell className="text-muted-foreground text-sm">{lastSeen(d.lastPunchAt)}</TableCell>
                       <TableCell className="text-right">
                         <Switch
                           checked={d.isActive}

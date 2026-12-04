@@ -19,6 +19,7 @@ import StatusCard from "@/tickets/components/detail/StatusCard";
 import RequesterCard from "@/tickets/components/detail/RequesterCard";
 import PropertiesCard from "@/tickets/components/detail/PropertiesCard";
 import PeopleCard from "@/tickets/components/detail/PeopleCard";
+import { formatDateTime } from "@/lib/utils";
 
 export default function TicketDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -55,7 +56,7 @@ export default function TicketDetailPage() {
           {ticket.isArchived && <Badge variant="outline">Archived</Badge>}
         </div>
         <h1 className="page-title mt-1 break-words">{ticket.subject}</h1>
-        <p className="text-sm text-muted-foreground mt-1">Raised by {ticket.requesterName} on {new Date(ticket.createdAt).toLocaleString()} via {sourceLabel(ticket.source)}</p>
+        <p className="text-sm text-muted-foreground mt-1">Raised by {ticket.requesterName} on {formatDateTime(ticket.createdAt)} via {sourceLabel(ticket.source)}</p>
         <div className="flex items-center gap-2 flex-wrap mt-2">
           {user?.role !== "superadmin" && (
             <Button variant="outline" size="sm" onClick={watch} data-testid="button-watch">

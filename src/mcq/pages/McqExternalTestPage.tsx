@@ -12,6 +12,7 @@ import { Clock, ChevronLeft, ChevronRight, Send, Loader2, AlertCircle, Trophy, S
 import { createMcqApi } from "@/mcq/lib/api";
 import { scoreVariant, VIOLATION_LABELS, type TakeTestQuestion, type ViolationType, type WarningResponse } from "@/mcq/lib/types";
 import ProctorCamera from "@/mcq/components/ProctorCamera";
+import { formatDateTime } from "@/lib/utils";
 
 // Public, no-login test page reached via a test's share link. Renders outside
 // the authenticated app shell.
@@ -153,7 +154,7 @@ export default function McqExternalTestPage() {
     const ws = XLSX.utils.json_to_sheet([{
       "Student Name": result.studentName,
       "Assigned Test": result.testTitle,
-      "Submitted At": new Date(result.submittedAt).toLocaleString(),
+      "Submitted At": formatDateTime(result.submittedAt),
       Score: `${result.score}/${result.totalMarks}`,
       "Average Percentage": `${result.avgPercentage}%`,
     }]);

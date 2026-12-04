@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Eye, EyeOff } from "lucide-react";
 import { useMcqApi } from "@/mcq/lib/api";
 import { formatDuration } from "@/tickets/lib/types";
+import { formatDateTime } from "@/lib/utils";
 
 interface Stats {
   messages: number;
@@ -128,7 +129,7 @@ function SetupTab() {
           </p>
           {data.lastTest && (
             <p className={`text-xs ${data.lastTest.ok ? "text-green-700 dark:text-green-400" : "text-destructive"}`} data-testid="text-key-last-test">
-              Connection {data.lastTest.ok ? "working" : "failed"} · checked {new Date(data.lastTest.at).toLocaleString()}
+              Connection {data.lastTest.ok ? "working" : "failed"} · checked {formatDateTime(data.lastTest.at)}
             </p>
           )}
           <form className="flex flex-col sm:flex-row gap-2" onSubmit={(e) => { e.preventDefault(); saveKey.mutate(); }}>
@@ -172,7 +173,7 @@ function SetupTab() {
               {tooLong && ` · ${(words - data.maxWords).toLocaleString()} over the limit`}
             </p>
             <div className="flex items-center gap-2">
-              {data.knowledgeUpdatedAt && <span className="text-xs text-muted-foreground">Last saved {new Date(data.knowledgeUpdatedAt).toLocaleString()}</span>}
+              {data.knowledgeUpdatedAt && <span className="text-xs text-muted-foreground">Last saved {formatDateTime(data.knowledgeUpdatedAt)}</span>}
               {draft !== null && <Button variant="ghost" onClick={() => setDraft(null)}>Discard Changes</Button>}
               <Button disabled={tooShort || tooLong || draft === null || saveKnowledge.isPending} onClick={() => saveKnowledge.mutate(text)} data-testid="button-save-knowledge">{data.knowledge ? "Update" : "Save"}</Button>
             </div>

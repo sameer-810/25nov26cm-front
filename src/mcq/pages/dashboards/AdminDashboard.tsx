@@ -8,6 +8,7 @@ import type { McqStats } from "@/mcq/lib/types";
 import { StatCard } from "@/components/stat-card";
 import StudentReportsTable from "@/mcq/components/StudentReportsTable";
 import type { Period } from "@/mcq/components/PeriodSelect";
+import { formatDateTime } from "@/lib/utils";
 
 interface ActivityLog {
   _id: string;
@@ -80,7 +81,7 @@ export default function AdminDashboard() {
                     <div className="w-2 h-2 rounded-full bg-primary mt-1.5 shrink-0" />
                     <div className="min-w-0">
                       <p className="text-foreground font-medium">{log.action.replace(/^mcq_/, "").replace(/_/g, " ")}</p>
-                      <p className="text-muted-foreground text-xs truncate">{log.details || new Date(log.timestamp).toLocaleString()}</p>
+                      <p className="text-muted-foreground text-xs truncate">{log.details || formatDateTime(log.timestamp)}</p>
                     </div>
                   </div>
                 ))}

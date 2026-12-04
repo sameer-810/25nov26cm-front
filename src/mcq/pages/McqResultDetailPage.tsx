@@ -15,6 +15,7 @@ import { RemoteImage } from "@/components/remote-image";
 import { screenshotUrl, useMcqApi } from "@/mcq/lib/api";
 import { isMcqStaff } from "@/mcq/lib/roles";
 import { pctOf, VIOLATION_LABELS, type McqAttemptDetail } from "@/mcq/lib/types";
+import { formatClock } from "@/lib/utils";
 
 export default function McqResultDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -136,11 +137,11 @@ export default function McqResultDetailPage() {
                     <AlertTriangle className="w-3.5 h-3.5 text-destructive shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
                       <span className="font-medium text-foreground">{VIOLATION_LABELS[entry.type] || entry.type}</span>
-                      <span className="text-muted-foreground ml-2">{new Date(entry.timestamp).toLocaleTimeString()}</span>
+                      <span className="text-muted-foreground ml-2">{formatClock(entry.timestamp, true)}</span>
                       {entry.message && <p className="text-muted-foreground mt-0.5">{entry.message}</p>}
                       {entry.screenshotFileId && (
                         <div className="flex items-center gap-3 mt-1">
-                          <button type="button" onClick={() => setScreenshot({ fileId: entry.screenshotFileId!, label: `${VIOLATION_LABELS[entry.type] || entry.type} - ${new Date(entry.timestamp).toLocaleTimeString()}` })} className="inline-flex items-center gap-1 text-primary hover:underline" data-testid={`link-screenshot-${idx}`}>
+                          <button type="button" onClick={() => setScreenshot({ fileId: entry.screenshotFileId!, label: `${VIOLATION_LABELS[entry.type] || entry.type} - ${formatClock(entry.timestamp, true)}` })} className="inline-flex items-center gap-1 text-primary hover:underline" data-testid={`link-screenshot-${idx}`}>
                             <ImageIcon className="w-3 h-3" />View Screen Capture
                           </button>
                           {isStaff && (

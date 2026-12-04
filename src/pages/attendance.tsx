@@ -3,7 +3,7 @@ import { downloadAuthorized } from "@/lib/download";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
-import { localDateString } from "@/lib/utils";
+import { localDateString, formatTime12, formatClock } from "@/lib/utils";
 import { queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -211,11 +211,7 @@ function MyAttendanceTab({ records, isLoading }: { records: any[]; isLoading: bo
               {(records || []).slice(0, 30).flatMap((r: any) => {
                 const sb = statusBadge[r.status] || statusBadge.pending;
                 const sessions = (r.sessions || []).filter((s: any) => s.checkIn);
-                const fmtTime = (d?: any) => {
-                  if (!d) return "-";
-                  const dt = new Date(d);
-                  return `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
-                };
+                const fmtTime = (d?: any) => (d ? formatClock(d) : "-");
                 if (sessions.length > 0) {
                   return sessions.map((s: any, si: number) => (
                     <TableRow key={`${r._id}-${si}`}>
@@ -242,8 +238,8 @@ function MyAttendanceTab({ records, isLoading }: { records: any[]; isLoading: bo
                     <TableCell>
                       <span className={`text-xs px-2 py-1 rounded-md ${sb.className}`}>{sb.label}</span>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{r.checkInTime || "-"}<SourceTag source={r.source} /></TableCell>
-                    <TableCell className="text-muted-foreground">{r.checkOutTime || "-"}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatTime12(r.checkInTime) || "-"}<SourceTag source={r.source} /></TableCell>
+                    <TableCell className="text-muted-foreground">{formatTime12(r.checkOutTime) || "-"}</TableCell>
                   </TableRow>
                 )];
               })}
@@ -466,7 +462,7 @@ function TeamAttendanceTab({ roleFilter, token, viewerRole = "", orgType }: { ro
                 <SelectContent>
                   {policies.map((p: any) => (
                     <SelectItem key={p._id} value={p._id} data-testid={`option-session-${p._id}`}>
-                      {p.name} ({p.startTime}–{p.endTime})
+                      {p.name} ({formatTime12(p.startTime)}–{formatTime12(p.endTime)})
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -474,7 +470,7 @@ function TeamAttendanceTab({ roleFilter, token, viewerRole = "", orgType }: { ro
             )}
             {policies && policies.length === 1 && (
               <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded">
-                {policies[0].name} ({policies[0].startTime}–{policies[0].endTime})
+                {policies[0].name} ({formatTime12(policies[0].startTime)}–{formatTime12(policies[0].endTime)})
               </span>
             )}
           </div>
@@ -548,10 +544,10 @@ function TeamAttendanceTab({ roleFilter, token, viewerRole = "", orgType }: { ro
                     <TableCell className="max-md:p-0 max-md:border-0">
                       <span className={`text-xs px-2 py-1 rounded-md ${sb.className}`}>{sb.label}</span>
                     </TableCell>
-                    <TableCell className="text-muted-foreground max-md:p-0 max-md:border-0"><span className="md:hidden text-xs">In </span>{m.checkInTime || "-"}<SourceTag source={m.source} /></TableCell>
+                    <TableCell className="text-muted-foreground max-md:p-0 max-md:border-0"><span className="md:hidden text-xs">In </span>{formatTime12(m.checkInTime) || "-"}<SourceTag source={m.source} /></TableCell>
                     {showHours && (
                       <>
-                        <TableCell className="text-muted-foreground max-md:p-0 max-md:border-0"><span className="md:hidden text-xs">Out </span>{m.checkOutTime || "-"}</TableCell>
+                        <TableCell className="text-muted-foreground max-md:p-0 max-md:border-0"><span className="md:hidden text-xs">Out </span>{formatTime12(m.checkOutTime) || "-"}</TableCell>
                         <TableCell className="text-muted-foreground text-xs max-md:p-0 max-md:border-0">
                           {m.checkInTime && m.checkOutTime ? (() => {
                             const [ih, im] = m.checkInTime.split(":").map(Number);
