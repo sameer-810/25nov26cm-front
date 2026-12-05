@@ -65,6 +65,14 @@ export default function ImportLeadsDialog({ open, onOpenChange }: { open: boolea
 
   const report = done || preview;
   const nameMapped = map.name && map.name !== SKIP;
+  // Why Import is greyed out, said under the buttons rather than left to guesswork.
+  const blocked = !nameMapped ? "Match a column to Name first."
+    : !preview ? "Click Check Rows first. Nothing is saved until you click Import."
+    : preview.valid ? ""
+    : `Nothing to import: ${[
+      preview.duplicates.length && `${preview.duplicates.length} ${preview.duplicates.length === 1 ? "row is" : "rows are"} already a lead (same phone or email)`,
+      preview.failed.length && `${preview.failed.length} ${preview.failed.length === 1 ? "row has" : "rows have"} a problem`,
+    ].filter(Boolean).join(" and ") || "the sheet has no rows"}. See the list below.`;
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) reset(); onOpenChange(o); }}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
@@ -98,9 +106,12 @@ export default function ImportLeadsDialog({ open, onOpenChange }: { open: boolea
                 </table>
               </div>
               {!done && (
-                <div className="flex gap-2">
-                  <Button variant="outline" disabled={!nameMapped || run.isPending} onClick={() => run.mutate(true)} data-testid="button-import-preview">Check Rows</Button>
-                  <Button disabled={!preview || !preview.valid || run.isPending} onClick={() => run.mutate(false)} data-testid="button-import-run">Import {preview ? preview.valid : ""} Leads</Button>
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <Button variant="outline" disabled={!nameMapped || run.isPending} onClick={() => run.mutate(true)} data-testid="button-import-preview">Check Rows</Button>
+                    <Button disabled={!preview || !preview.valid || run.isPending} onClick={() => run.mutate(false)} data-testid="button-import-run">Import {preview ? preview.valid : ""} Leads</Button>
+                  </div>
+                  {blocked && <p className="text-sm text-amber-700 dark:text-amber-400" role="status" data-testid="text-import-blocked">{blocked}</p>}
                 </div>
               )}
             </>

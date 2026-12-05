@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useAuth } from "@/lib/auth";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Pencil } from "lucide-react";
 import type { MemberProfile } from "@/lib/memberProfile";
@@ -81,6 +83,55 @@ function EditDialog({ member, onClose }: { member: Member; onClose: () => void }
   );
 }
 
+// Certificate given / not given. Given ends the student's enrolment: the server makes the account inactive.
+function CertificateField({ member }: { member: Member }) {
+  const api = useMcqApi();
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [confirming, setConfirming] = useState(false);
+  const value = member.certificate || "not_given";
+  const save = useMutation({
+    mutationFn: (certificate: "given" | "not_given") => api.put(`/api/users/${member._id}/certificate`, { certificate }),
+    onSuccess: (_d, certificate) => {
+      setConfirming(false);
+      queryClient.invalidateQueries({ queryKey: ["/api/members", member._id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      toast({ title: certificate === "given" ? "Certificate given" : "Certificate marked not given", description: certificate === "given" ? "The student's account is now inactive." : undefined });
+    },
+    onError: (err: Error) => toast({ title: "Not saved", description: err.message, variant: "destructive" }),
+  });
+  const canChange = !!user && user.role !== "student" && user._id !== member._id;
+  return (
+    <dd className="flex items-center gap-2 flex-wrap">
+      <span className="text-muted-foreground shrink-0">Certificate:</span>
+      {canChange ? (
+        <Select value={value} onValueChange={(v) => (v === "given" ? setConfirming(true) : save.mutate("not_given"))} disabled={save.isPending}>
+          <SelectTrigger className="h-8 w-36" aria-label="Certificate" data-testid="select-student-certificate"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="not_given">Not given</SelectItem>
+            <SelectItem value="given">Given</SelectItem>
+          </SelectContent>
+        </Select>
+      ) : <span data-testid="text-student-certificate">{value === "given" ? "Given" : "Not given"}</span>}
+      {value === "given" && member.certificateGivenAt && <span className="text-xs text-muted-foreground">on {new Date(member.certificateGivenAt).toLocaleDateString()}</span>}
+      {confirming && (
+        <Dialog open onOpenChange={(o) => { if (!o) setConfirming(false); }}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Mark certificate as given?</DialogTitle>
+              <DialogDescription>{studentName(member)}'s account will become inactive and they will be signed out. An admin can reactivate it later.</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setConfirming(false)}>Cancel</Button>
+              <Button disabled={save.isPending} onClick={() => save.mutate("given")} data-testid="button-confirm-certificate">Certificate given</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </dd>
+  );
+}
+
 const Row = ({ label, value, testId }: { label: string; value?: string; testId?: string }) => (
   <dd className="flex gap-2"><span className="text-muted-foreground shrink-0">{label}:</span><span className="break-words min-w-0" data-testid={testId}>{value || <span className="text-muted-foreground">Not added</span>}</span></dd>
 );
@@ -112,6 +163,7 @@ export function StudentDetails({ member: m, student: s, canEdit }: { member: Mem
             <Row label="Username" value={m.username} />
             <Row label="Student ID" value={m.userId} />
             <Row label="Account" value={m.isActive ? "Active" : "Inactive"} />
+            <CertificateField member={m} />
           </Group>
           <Group title="Academic information">
             <Row label="Course" value={m.course} testId="text-student-course" />

@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Users, UserCheck, UserX, Clock, CalendarOff, AlertCircle, Download, FileSpreadsheet, FileText, ChevronDown, ChevronRight, Sparkles } from "lucide-react";
 import { ErrorState } from "@/components/ui/states";
 import { Button } from "@/components/ui/button";
@@ -70,24 +70,22 @@ export default function OrgAdminDashboard() {
   const [drilldownType, setDrilldownType] = useState<string | null>(null);
   const [drilldownData, setDrilldownData] = useState<any>(null);
   const [drilldownLoading, setDrilldownLoading] = useState(false);
-  const [selectedMember, setSelectedMember] = useState<string>("");
+  const [selectedRole, setSelectedRole] = useState<string>("");
 
   const orgType = user?.organizationId?.type;
 
-  function downloadReport(format: string, type: "team" | "user" = "team") {
-    const url = type === "team"
-      ? `/api/reports/team?period=${period}&format=${format}`
-      : `/api/reports/user/${selectedMember}?period=${period}&format=${format}`;
+  function downloadReport(format: string) {
+    const url = `/api/reports/team?period=${period}&format=${format}`;
     downloadAuthorized(url, token, `report.${format}`).catch((err: Error) =>
       toast({ title: "Report download failed", description: err.message, variant: "destructive" })
     );
   }
 
   const { data, isLoading, isError, refetch } = useQuery<OrgDashboardData>({
-    queryKey: ["/api/dashboard/org", period, selectedMember],
+    queryKey: ["/api/dashboard/org", period, selectedRole],
     queryFn: async () => {
       let url = `/api/dashboard/org?period=${period}`;
-      if (selectedMember) url += `&memberId=${selectedMember}`;
+      if (selectedRole) url += `&role=${encodeURIComponent(selectedRole)}`;
       const res = await apiFetch(url, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -102,7 +100,8 @@ export default function OrgAdminDashboard() {
     try {
       const startDate = data?.startDate || localDateString();
       const endDate = data?.endDate || startDate;
-      const res = await apiFetch(`/api/dashboard/org/drilldown?type=${type}&startDate=${startDate}&endDate=${endDate}`, {
+      const role = selectedRole ? `&role=${encodeURIComponent(selectedRole)}` : "";
+      const res = await apiFetch(`/api/dashboard/org/drilldown?type=${type}&startDate=${startDate}&endDate=${endDate}${role}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
@@ -155,7 +154,6 @@ export default function OrgAdminDashboard() {
   const absentCount = data.absentCount || 0;
   const marked = presentCount + absentCount;
   const attendanceRate = marked > 0 ? Math.round((presentCount / marked) * 100) : 0;
-  const memberLabel = orgType === "academy" ? "Students" : "Employees";
   const totalMembers = data.totalMembers || 0;
   const roleBreakdown = data.roleBreakdown || [];
   const pendingCount = data.pendingCount || 0;
@@ -173,15 +171,15 @@ export default function OrgAdminDashboard() {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          {data.allMembers?.length > 0 && (
-            <Select value={selectedMember || "all"} onValueChange={(v) => setSelectedMember(v === "all" ? "" : v)}>
-              <SelectTrigger className="w-[180px]" data-testid="select-member-filter" aria-label={`Filter ${memberLabel}`}>
-                <SelectValue placeholder={`Filter ${memberLabel}`} />
+          {roleBreakdown.length > 0 && (
+            <Select value={selectedRole || "all"} onValueChange={(v) => setSelectedRole(v === "all" ? "" : v)}>
+              <SelectTrigger className="w-[180px]" data-testid="select-role-filter" aria-label="Filter by role">
+                <SelectValue placeholder="Filter by role" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All {memberLabel}</SelectItem>
-                {data.allMembers.map((m) => (
-                  <SelectItem key={m._id} value={m._id}>{m.firstName} {m.lastName}</SelectItem>
+                <SelectItem value="all">All roles</SelectItem>
+                {roleBreakdown.map((rb) => (
+                  <SelectItem key={rb._id} value={rb._id}><span className="capitalize">{rb._id === "org_admin" ? "admin" : rb._id.replace(/_/g, " ")}</span> ({rb.count})</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -206,27 +204,14 @@ export default function OrgAdminDashboard() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => downloadReport("xlsx", "team")} data-testid="button-download-team-excel">
+              <DropdownMenuItem onClick={() => downloadReport("xlsx")} data-testid="button-download-team-excel">
                 <FileSpreadsheet className="w-4 h-4 mr-2" />
                 Team Excel
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => downloadReport("docx", "team")} data-testid="button-download-team-word">
+              <DropdownMenuItem onClick={() => downloadReport("docx")} data-testid="button-download-team-word">
                 <FileText className="w-4 h-4 mr-2" />
                 Team Word
               </DropdownMenuItem>
-              {selectedMember && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => downloadReport("xlsx", "user")} data-testid="button-download-member-excel">
-                    <FileSpreadsheet className="w-4 h-4 mr-2" />
-                    Member Excel
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => downloadReport("docx", "user")} data-testid="button-download-member-word">
-                    <FileText className="w-4 h-4 mr-2" />
-                    Member Word
-                  </DropdownMenuItem>
-                </>
-              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

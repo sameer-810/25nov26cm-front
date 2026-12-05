@@ -3,7 +3,7 @@ import { jsPDF } from "jspdf";
 export interface MemberProfile {
   member: {
     _id: string; firstName: string; lastName: string; username: string; email?: string; phone?: string; role: string;
-    userId?: string; photoUrl?: string; isActive: boolean; createdAt: string; organizationId?: { name: string; type: string };
+    userId?: string; photoUrl?: string; isActive: boolean; certificate?: "given" | "not_given"; certificateGivenAt?: string | null; createdAt: string; organizationId?: { name: string; type: string };
     extraRoles?: string[]; position?: string; departmentId?: { _id: string; departmentName: string } | null;
     managerId?: { _id: string; firstName: string; lastName: string } | null;
     dateOfBirth?: string; gender?: string; address?: string; alternatePhone?: string; emergencyContactName?: string;
