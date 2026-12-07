@@ -4,17 +4,36 @@
     "appVersionSource": "remote"
   },
   "build": {
+    "base": {
+      "node": "22.14.0"
+    },
     "preview": {
+      "extends": "base",
+      "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "ios": {
+        "simulator": false
       },
       "autoIncrement": true
     },
     "production": {
+      "extends": "base",
+      "distribution": "store",
       "android": {
         "buildType": "app-bundle"
       },
       "autoIncrement": true
+    }
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      },
+      "ios": {}
     }
   }
 }

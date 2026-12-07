@@ -4,11 +4,12 @@ import { queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
-import { Archive, BookOpen, Pencil, Plus } from "lucide-react";
+import { Archive, BookOpen, ListPlus, Pencil, Plus } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { CourseDialog } from "@/academy/components/CourseDialog";
+import { BulkCoursesDialog } from "@/academy/components/BulkCoursesDialog";
 import { useMcqApi } from "@/mcq/lib/api";
 import { Picker, ListState } from "@/academy/components/common";
 import SyllabusTopics from "@/academy/components/SyllabusTopics";
@@ -22,6 +23,7 @@ export default function SyllabusPage() {
   const { toast } = useToast();
   const [courseId, setCourseId] = useState("");
   const [dialog, setDialog] = useState<"create" | "edit" | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const { data: courses = [], isLoading, error } = useQuery({ queryKey: ["/api/courses", "syllabus"], queryFn: () => api.get<SyllabusCourse[]>("/api/courses/syllabus") });
   const course = courses.find((c) => c._id === courseId) || (courses.length === 1 ? courses[0] : undefined);
@@ -50,7 +52,12 @@ export default function SyllabusPage() {
           <h1 className="page-title">Syllabus</h1>
           <p className="text-sm text-muted-foreground">{subtitle}</p>
         </div>
-        {canCreate && <Button onClick={() => setDialog("create")} data-testid="button-new-course"><Plus className="w-4 h-4 mr-2" />New Course</Button>}
+        {canCreate && (
+          <div className="flex gap-2 flex-wrap">
+            <Button variant="outline" onClick={() => setBulkOpen(true)} data-testid="button-bulk-courses"><ListPlus className="w-4 h-4 mr-2" />Add Many</Button>
+            <Button onClick={() => setDialog("create")} data-testid="button-new-course"><Plus className="w-4 h-4 mr-2" />New Course</Button>
+          </div>
+        )}
       </div>
       <ListState isLoading={isLoading} error={error} isEmpty={courses.length === 0} emptyText="No courses to show yet" icon={BookOpen}>
         <div className="flex items-end gap-2 flex-wrap">
@@ -74,6 +81,7 @@ export default function SyllabusPage() {
         {course ? <SyllabusTopics key={course._id} course={course} /> : <p className="text-sm text-muted-foreground">Choose a course to see its topics.</p>}
       </ListState>
 
+      {canCreate && <BulkCoursesDialog open={bulkOpen} onClose={() => setBulkOpen(false)} />}
       <CourseDialog
         open={!!dialog}
         course={dialog === "edit" ? course : undefined}

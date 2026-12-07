@@ -1,0 +1,73 @@
+name: Build Android APK (Preview)
+
+# Manual only. Builds a signed preview .apk (install directly on a phone) on this runner with
+# `eas build --local`, so it uses no EAS build minutes. EAS supplies the Android signing key
+# (set up once with `eas credentials -p android`) and the next version code (appVersionSource: remote).
+# The site the app opens: repository variable WEB_URL, else https://portals.nfskills.com.
+#
+# Needs: repository secret EXPO_TOKEN (a token of the Expo account that owns the project).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: expo-app
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_PUBLIC_WEB_URL: ${{ vars.WEB_URL || 'https://portals.nfskills.com' }}
+      ARTIFACT: android-apk-preview-${{ github.run_number }}
+      FILE: nfskills-portal-preview-${{ github.run_number }}.apk
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check EXPO_TOKEN
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Secret EXPO_TOKEN is not set. Add it under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: expo-app/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Validate app config
+        run: npx expo config --type public --json > /dev/null
+      - name: Build signed APK with EAS
+        # One retry: Gradle downloads plugins from public servers, which now and then fail for a moment.
+        run: |
+          build() { npx --yes eas-cli@latest build --local --platform android --profile preview --non-interactive --output "$FILE"; }
+          build || { echo "Build failed; retrying once in 60 seconds."; sleep 60; build; }
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: expo-app/${{ env.FILE }}
+          if-no-files-found: error
+          retention-days: 30
+      - name: Summary
+        run: |
+          echo "### Android APK (preview) built" >> "$GITHUB_STEP_SUMMARY"
+          echo "Artifact: \`$ARTIFACT\` (file \`$FILE\`), under this run's Artifacts." >> "$GITHUB_STEP_SUMMARY"
+      - name: Failure summary
+        if: failure()
+        run: |
+          echo "### Android APK (preview) build failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "No artifact \`$ARTIFACT\` was published. Open the failed step's log above; check that EXPO_TOKEN is valid and the Android credentials exist on EAS (\`eas credentials -p android\`)." >> "$GITHUB_STEP_SUMMARY"

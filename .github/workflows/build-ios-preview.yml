@@ -1,0 +1,80 @@
+name: Build iOS (Preview)
+
+# Manual only. Runs a signed iOS build on EAS's cloud (macOS there, so this runner is Ubuntu) and
+# waits for it. Uses EAS build credits of the Expo account. The .ipa is on the build page, not here.
+#
+# Before the first run:
+#   - An Apple Developer Program account (paid) is required to sign iOS apps.
+#   - Set up the iOS credentials on EAS once, from a computer: `eas credentials -p ios`
+#     (or one interactive `eas build -p ios`). This job runs non-interactively and cannot create them.
+#   - Preview builds use internal (ad hoc) distribution: they install only on devices whose UDIDs are
+#     registered. Register each device with `eas device:create`, then build again so the
+#     provisioning profile includes it.
+#
+# Needs: repository secret EXPO_TOKEN.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ios-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: expo-app
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check EXPO_TOKEN
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Secret EXPO_TOKEN is not set. Add it under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: expo-app/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Validate app config
+        run: |
+          npx expo config --type public --json > "$RUNNER_TEMP/config.json"
+          echo "EXPO_OWNER=$(jq -r '.owner' "$RUNNER_TEMP/config.json")" >> "$GITHUB_ENV"
+          echo "EXPO_SLUG=$(jq -r '.slug' "$RUNNER_TEMP/config.json")" >> "$GITHUB_ENV"
+      - name: Build on EAS and wait
+        run: |
+          set +e
+          npx --yes eas-cli@latest build --platform ios --profile preview --non-interactive --json > "$RUNNER_TEMP/build.json"
+          code=$?
+          set -e
+          id=$(jq -r '.[0].id // empty' "$RUNNER_TEMP/build.json" 2>/dev/null || true)
+          status=$(jq -r '.[0].status // "unknown"' "$RUNNER_TEMP/build.json" 2>/dev/null || echo unknown)
+          if [ -n "$id" ]; then
+            url="https://expo.dev/accounts/$EXPO_OWNER/projects/$EXPO_SLUG/builds/$id"
+            echo "Build $id: $status"
+            echo "$url"
+            {
+              echo "### iOS build (preview)"
+              echo "| Build id | Status | Build page |"
+              echo "|---|---|---|"
+              echo "| \`$id\` | $status | $url |"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $code
+      - name: Failure summary
+        if: failure()
+        run: |
+          echo "### iOS build (preview) failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "Open the failed step's log above (and the EAS build page, if a build id is listed). Check that EXPO_TOKEN is valid, iOS credentials exist on EAS (\`eas credentials -p ios\`) and at least one device is registered (\`eas device:create\`)." >> "$GITHUB_STEP_SUMMARY"

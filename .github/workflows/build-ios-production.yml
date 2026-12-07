@@ -1,0 +1,116 @@
+name: Build iOS (Production)
+
+# Manual only. Runs a signed iOS build on EAS's cloud (macOS there, so this runner is Ubuntu) and
+# waits for it. Uses EAS build credits of the Expo account. The .ipa is on the build page, not here.
+#
+# Before the first run:
+#   - An Apple Developer Program account (paid) is required to sign iOS apps.
+#   - Set up the iOS credentials on EAS once, from a computer: `eas credentials -p ios`
+#     (or one interactive `eas build -p ios`). This job runs non-interactively and cannot create them.
+#   - Production builds use store distribution (App Store / TestFlight); no device registration.
+#     (Ad hoc preview builds, in build-ios-preview.yml, need UDIDs registered with `eas device:create`.)
+#
+# Optional "submit" uploads the latest production iOS build to App Store Connect (TestFlight). It runs
+# in the GitHub Environment "app-store"; add required reviewers to that environment so someone approves
+# each upload. It uses an App Store Connect API key stored on EAS (`eas credentials -p ios`), not the repo.
+# Non-interactive submit may also need `ascAppId` (the app's Apple ID in App Store Connect) in
+# submit.production.ios of expo-app/eas.json once the app record exists.
+#
+# Needs: repository secret EXPO_TOKEN.
+
+on:
+  workflow_dispatch:
+    inputs:
+      submit:
+        description: "Submit to App Store Connect (needs approval in environment app-store)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ios-production-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: expo-app
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check EXPO_TOKEN
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Secret EXPO_TOKEN is not set. Add it under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: expo-app/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Validate app config
+        run: |
+          npx expo config --type public --json > "$RUNNER_TEMP/config.json"
+          echo "EXPO_OWNER=$(jq -r '.owner' "$RUNNER_TEMP/config.json")" >> "$GITHUB_ENV"
+          echo "EXPO_SLUG=$(jq -r '.slug' "$RUNNER_TEMP/config.json")" >> "$GITHUB_ENV"
+      - name: Build on EAS and wait
+        run: |
+          set +e
+          npx --yes eas-cli@latest build --platform ios --profile production --non-interactive --json > "$RUNNER_TEMP/build.json"
+          code=$?
+          set -e
+          id=$(jq -r '.[0].id // empty' "$RUNNER_TEMP/build.json" 2>/dev/null || true)
+          status=$(jq -r '.[0].status // "unknown"' "$RUNNER_TEMP/build.json" 2>/dev/null || echo unknown)
+          if [ -n "$id" ]; then
+            url="https://expo.dev/accounts/$EXPO_OWNER/projects/$EXPO_SLUG/builds/$id"
+            echo "Build $id: $status"
+            echo "$url"
+            {
+              echo "### iOS build (production)"
+              echo "| Build id | Status | Build page |"
+              echo "|---|---|---|"
+              echo "| \`$id\` | $status | $url |"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $code
+      - name: Failure summary
+        if: failure()
+        run: |
+          echo "### iOS build (production) failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "Open the failed step's log above (and the EAS build page, if a build id is listed). Check that EXPO_TOKEN is valid, iOS credentials exist on EAS (\`eas credentials -p ios\`)." >> "$GITHUB_STEP_SUMMARY"
+
+  submit:
+    needs: build
+    if: inputs.submit
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: app-store
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: expo-app/package-lock.json
+      - run: npm ci
+      - name: Submit to App Store Connect
+        run: npx --yes eas-cli@latest submit --platform ios --profile production --latest --non-interactive
+      - name: Summary
+        run: echo "### Submitted the latest iOS production build to App Store Connect" >> "$GITHUB_STEP_SUMMARY"
+      - name: Failure summary
+        if: failure()
+        run: |
+          echo "### App Store Connect submission failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "Check that an App Store Connect API key is configured on EAS (\`eas credentials -p ios\`), the app record exists in App Store Connect, and ascAppId is set in submit.production.ios of expo-app/eas.json if EAS asks for it." >> "$GITHUB_STEP_SUMMARY"

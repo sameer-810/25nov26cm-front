@@ -1,10 +1,10 @@
 import type { ComponentType } from "react";
 import {
   LayoutDashboard, Building2, Users, CalendarCheck, CalendarOff, Settings, Timer, MessageCircle, Files, Receipt,
-  ClipboardList, LifeBuoy, Bot, PhoneCall, UserPlus, Wallet, CalendarDays, TrendingUp, BarChart3, Layers, BookOpen, Share2,
+  ClipboardList, LifeBuoy, Bot, PhoneCall, UserPlus, Wallet, CalendarDays, TrendingUp, BarChart3, Layers, BookOpen, Share2, GraduationCap,
 } from "lucide-react";
 import type { useAuth } from "@/lib/auth";
-import { canSeeMembers, canSeeShared, canUseAcademy, canUseAcademyPage, canUseCrm, canUseProgress, canUseTickets, canUseTimeTracking, memberHasAttendance, permitted } from "@/academy/lib/academy";
+import { canSeeMembers, canSeeShared, canUseAcademy, canUseAcademyPage, canUseCrm, canUseProgress, canUseStudentDirectory, canUseTickets, canUseTimeTracking, memberHasAttendance, permitted } from "@/academy/lib/academy";
 import { hasMcqAccess } from "@/mcq/lib/roles";
 
 export interface NavItem {
@@ -20,6 +20,7 @@ type User = NonNullable<ReturnType<typeof useAuth>["user"]>;
 const academyPages = (user: User): NavItem[] => [
   ...(canUseAcademyPage(user, "batches") ? [{ group: "Academic", title: "Batches", url: "/batches", icon: Layers }] : []),
   ...(canUseAcademyPage(user, "syllabus") ? [{ group: "Academic", title: "Syllabus", url: "/syllabus", icon: BookOpen }] : []),
+  ...(canUseStudentDirectory(user) ? [{ group: "Academic", title: "Students", url: "/students", icon: GraduationCap }] : []),
 ];
 
 // Display order of the sidebar sections.

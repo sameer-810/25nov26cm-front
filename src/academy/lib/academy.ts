@@ -64,6 +64,11 @@ export const canUseAcademyPage = (user: AcademyUser | null | undefined, key: "ba
   user?.organizationId?.type === "academy" && featureOn(user, "lectures")
   && (canUseAcademy(user, "lectures") || user?.permissions?.[key] === true);
 
+// The student directory: admins, teachers (their own students) and staff with "All Students".
+export const canUseStudentDirectory = (user: AcademyUser | null | undefined): boolean =>
+  user?.organizationId?.type === "academy" && user.role !== "student"
+  && (["org_admin", "teacher"].includes(user.role || "") || user.permissions?.allStudents === true);
+
 // Lecture-wise progress: staff follow their students, a student sees their own.
 export const canUseProgress = (user: AcademyUser | null | undefined): boolean =>
   user?.organizationId?.type === "academy" && featureOn(user, "lectures") && ["org_admin", "manager", "teacher", "student"].includes(user?.role || "")

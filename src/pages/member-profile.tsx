@@ -98,7 +98,7 @@ export default function MemberProfilePage() {
         </CardContent>
       </Card>
 
-      {s.student && <StudentDetails member={m} student={s.student} canEdit={user?.role === "org_admin"} />}
+      {s.student && <StudentDetails member={m} student={s.student} canEdit={user?.role === "org_admin" || user?.permissions?.editStudents === true} />}
       {m.role !== "student" && (
         <ProfileDetails member={m} roleLabel={roleLabel} canEdit={user?.role === "org_admin" || (user?.role === "manager" && m.role === "employee")} />
       )}

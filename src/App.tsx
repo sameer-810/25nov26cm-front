@@ -10,7 +10,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { getInitials, formatDateTime } from "@/lib/utils";
 import { hasMcqAccess } from "@/mcq/lib/roles";
-import { canSeeMembers, canSeeShared, canUseAcademy, canUseAcademyPage, canUseCrm, canUseProgress, canUseTickets, canUseTimeTracking, featureOn, memberHasAttendance, permitted } from "@/academy/lib/academy";
+import { canSeeMembers, canSeeShared, canUseAcademy, canUseAcademyPage, canUseCrm, canUseProgress, canUseStudentDirectory, canUseTickets, canUseTimeTracking, featureOn, memberHasAttendance, permitted } from "@/academy/lib/academy";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +44,7 @@ const FeesPage = lazy(() => import("@/academy/pages/FeesPage"));
 const LecturesPage = lazy(() => import("@/academy/pages/LecturesPage"));
 const BatchesPage = lazy(() => import("@/academy/pages/BatchesPage"));
 const SyllabusPage = lazy(() => import("@/academy/pages/SyllabusPage"));
+const StudentsPage = lazy(() => import("@/academy/pages/StudentsPage"));
 
 // Batches and Syllabus, for every role that may open them (the sidebar uses the same check).
 const academyPageRoutes = (user: Parameters<typeof canUseAcademyPage>[0]) => [
@@ -52,6 +53,9 @@ const academyPageRoutes = (user: Parameters<typeof canUseAcademyPage>[0]) => [
   ),
   canUseAcademyPage(user, "syllabus") && (
     <Route key="syllabus" path="/syllabus"><Suspense fallback={<McqFallback />}><SyllabusPage /></Suspense></Route>
+  ),
+  canUseStudentDirectory(user) && (
+    <Route key="students" path="/students"><Suspense fallback={<McqFallback />}><StudentsPage /></Suspense></Route>
   ),
 ];
 const ProgressPage = lazy(() => import("@/academy/pages/ProgressPage"));
@@ -207,6 +211,7 @@ const PAGE_TITLES: Record<string, string> = {
   lectures: "Lectures",
   batches: "Batches",
   syllabus: "Syllabus",
+  students: "Students",
   progress: "Student Progress",
   reports: "Reports",
   "assistant-admin": "AI Assistant",

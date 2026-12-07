@@ -1,0 +1,112 @@
+name: Build Android AAB (Production)
+
+# Manual only. Builds a signed production .aab (for Google Play) on this runner with
+# `eas build --local`, so it uses no EAS build minutes. EAS supplies the upload key
+# (`eas credentials -p android`) and the next version code (appVersionSource: remote).
+#
+# Optional "submit" uploads the .aab to Google Play (internal track, draft; see submit.production
+# in expo-app/eas.json). It runs in the GitHub Environment "google-play"; add required reviewers to
+# that environment so someone approves each upload. It needs a Google Play service account key
+# uploaded to EAS once (`eas credentials -p android` -> Google Service Account); it is not in the repo.
+# The app must already exist in Play Console with one release uploaded by hand.
+#
+# Needs: repository secret EXPO_TOKEN.
+
+on:
+  workflow_dispatch:
+    inputs:
+      submit:
+        description: "Submit the AAB to Google Play (needs approval in environment google-play)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-android-aab-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: expo-app
+
+env:
+  EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+  EXPO_PUBLIC_WEB_URL: ${{ vars.WEB_URL || 'https://portals.nfskills.com' }}
+  ARTIFACT: android-aab-production-${{ github.run_number }}
+  FILE: nfskills-portal-production-${{ github.run_number }}.aab
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check EXPO_TOKEN
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Secret EXPO_TOKEN is not set. Add it under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: expo-app/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Validate app config
+        run: npx expo config --type public --json > /dev/null
+      - name: Build signed AAB with EAS
+        # One retry: Gradle downloads plugins from public servers, which now and then fail for a moment.
+        run: |
+          build() { npx --yes eas-cli@latest build --local --platform android --profile production --non-interactive --output "$FILE"; }
+          build || { echo "Build failed; retrying once in 60 seconds."; sleep 60; build; }
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: expo-app/${{ env.FILE }}
+          if-no-files-found: error
+          retention-days: 30
+      - name: Summary
+        run: |
+          echo "### Android AAB (production) built" >> "$GITHUB_STEP_SUMMARY"
+          echo "Artifact: \`$ARTIFACT\` (file \`$FILE\`), under this run's Artifacts." >> "$GITHUB_STEP_SUMMARY"
+      - name: Failure summary
+        if: failure()
+        run: |
+          echo "### Android AAB (production) build failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "No artifact \`$ARTIFACT\` was published. Open the failed step's log above; check that EXPO_TOKEN is valid and the Android credentials exist on EAS (\`eas credentials -p android\`)." >> "$GITHUB_STEP_SUMMARY"
+
+  submit:
+    needs: build
+    if: inputs.submit
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: google-play
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: expo-app/package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@v5
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: aab
+      - name: Submit to Google Play
+        run: npx --yes eas-cli@latest submit --platform android --profile production --path "$GITHUB_WORKSPACE/aab/$FILE" --non-interactive
+      - name: Summary
+        run: echo "### Submitted \`$FILE\` to Google Play (internal track, draft)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Failure summary
+        if: failure()
+        run: |
+          echo "### Google Play submission failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "The AAB is still in artifact \`$ARTIFACT\`. Check that a Google Play service account key is configured on EAS (\`eas credentials -p android\`) and that the app exists in Play Console." >> "$GITHUB_STEP_SUMMARY"
