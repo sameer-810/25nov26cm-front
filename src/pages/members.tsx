@@ -146,6 +146,8 @@ export default function MembersPage() {
   const availableRoles = canAddMembers && !listedRoles.some((r) => r.roleName === "member")
     ? [...listedRoles, { value: "system-member", label: "Member", roleName: "member" }]
     : listedRoles;
+  // Students join through Admissions only; Add Member never offers the role.
+  const addableRoles = availableRoles.filter((r) => (r.baseRole || r.roleName) !== "student");
 
   const { data: orgDomains } = useQuery({
     queryKey: ["/api/organizations/my/domains"],
@@ -190,7 +192,7 @@ export default function MembersPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/policy"] });
       setCreateOpen(false);
       setAccessTouched(false);
-      setForm({ firstName: "", lastName: "", email: "", emailDomain: "", phone: "", education: "", username: "", biometricId: "", role: availableRoles[0]?.value || "system-employee", studentWhatsapp: "", parentWhatsapp: "", assignedSchedules: [], access: catalog?.defaults || [], roleIds: [] });
+      setForm({ firstName: "", lastName: "", email: "", emailDomain: "", phone: "", education: "", username: "", biometricId: "", role: addableRoles[0]?.value || "system-employee", studentWhatsapp: "", parentWhatsapp: "", assignedSchedules: [], access: catalog?.defaults || [], roleIds: [] });
       setTempPwdState({ open: true, password: data.tempPassword, username: data.user?.username || "" });
     },
     onError: (err: Error) => {
@@ -627,11 +629,12 @@ export default function MembersPage() {
                 <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
                   <SelectTrigger data-testid="select-member-role"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {availableRoles.map((r) => (
+                    {addableRoles.map((r) => (
                       <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {orgType !== "company" && <p className="text-xs text-muted-foreground mt-1" data-testid="text-students-via-admissions">Students are added through Admissions.</p>}
               </div>
 
               {user?.role === "org_admin" && createRole !== "org_admin" && assignableRoles.length > 0 && (
@@ -1037,7 +1040,7 @@ export default function MembersPage() {
               <Select value={editForm.role} onValueChange={(v) => setEditForm({ ...editForm, role: v })}>
                 <SelectTrigger data-testid="select-edit-role"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {availableRoles.map((r) => (
+                  {(selectedMember?.role === "student" ? availableRoles : addableRoles).map((r) => (
                     <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
                   ))}
                 </SelectContent>

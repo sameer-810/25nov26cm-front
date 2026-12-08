@@ -10,7 +10,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { getInitials, formatDateTime } from "@/lib/utils";
 import { hasMcqAccess } from "@/mcq/lib/roles";
-import { canSeeMembers, canSeeShared, canUseAcademy, canUseAcademyPage, canUseCrm, canUseProgress, canUseStudentDirectory, canUseTickets, canUseTimeTracking, featureOn, memberHasAttendance, permitted } from "@/academy/lib/academy";
+import { canSeeMembers, canSeeShared, canUseAcademy, canUseAcademyPage, canUseCrm, canUseProgress, canUseReimbursements, canUseStudentDirectory, canUseTickets, canUseTimeTracking, featureOn, memberHasAttendance, permitted } from "@/academy/lib/academy";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -286,6 +286,7 @@ function AuthenticatedRouter() {
             <Suspense fallback={<McqFallback />}><EnquiriesPage /></Suspense>
           </Route>
         )}
+        {canUseReimbursements(user) && <Route path="/reimbursements" component={ReimbursementsPage} />}
         {permitted(user, "chat") && <Route path="/chat" component={ChatPage} />}
         {canSeeShared(user) && (
           <Route path="/shared">
@@ -362,7 +363,7 @@ function AuthenticatedRouter() {
       {user?.role === "org_admin" && (
         <Route path="/salary-setup" component={SalarySetupPage} />
       )}
-      {["org_admin", "manager", "employee"].includes(user?.role || "") && permitted(user, "reimbursements") && (
+      {canUseReimbursements(user) && (
         <Route path="/reimbursements" component={ReimbursementsPage} />
       )}
       {hasMcqAccess(user) && (

@@ -52,6 +52,9 @@ export const permitted = (user: AcademyUser | null | undefined, key: string): bo
   featureOn(user, key) && user?.permissions?.[key] !== false;
 
 
+export const canUseReimbursements = (user: AcademyUser | null | undefined): boolean =>
+  !!user && !["student", "superadmin"].includes(user.role) && user.permissions?.reimbursements === true;
+
 // Decides what's shown. The server enforces the same rules on every request.
 export function canUseAcademy(user: AcademyUser | null | undefined, feature: AcademyFeature): boolean {
   const org = user?.organizationId;

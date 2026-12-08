@@ -165,11 +165,10 @@ export function StudentDetails({ member: m, student: s, canEdit }: { member: Mem
             <Row label="Account" value={m.isActive ? "Active" : "Inactive"} />
             <CertificateField member={m} />
           </Group>
-          <Group title="Academic information">
-            <Row label="Course" value={m.course} testId="text-student-course" />
+          <Group title="Admission details">
+            <Row label="Course (as admitted)" value={m.course} testId="text-student-course" />
             <Row label="Joining date" value={m.joiningDate} testId="text-student-joining" />
             <Row label="Current education" value={m.education === "Not provided" ? "" : m.education} />
-            <Row label="Batches" value={s.batches.map((b) => `${b.batchName}${b.course ? ` (${b.course})` : ""}${b.status ? ` · ${b.status}` : ""}`).join(", ")} />
           </Group>
           <Group title="Contact information">
             <Row label="Phone" value={m.phone} testId="text-student-phone" />

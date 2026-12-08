@@ -21,6 +21,9 @@ import StudentFees from "@/academy/components/StudentFees";
 import StudentLectureSection from "@/academy/components/StudentLectureSection";
 import { ProfileDetails } from "@/components/members/ProfileDetails";
 import { StudentDetails, studentName } from "@/components/members/StudentDetails";
+import { AcademicInfo } from "@/components/members/AcademicInfo";
+import { canUseReimbursements } from "@/academy/lib/academy";
+import { ProfileReimbursements } from "@/reimbursements/ProfileReimbursements";
 import { LEAVE_TYPE_LABELS } from "@/lib/leave";
 import { formatDateTime } from "@/lib/utils";
 
@@ -98,9 +101,13 @@ export default function MemberProfilePage() {
         </CardContent>
       </Card>
 
+      {s.student && <AcademicInfo studentId={m._id} name={studentName(m)} student={s.student} canAssign={user?.role === "org_admin" || user?.permissions?.assignStudents === true} />}
       {s.student && <StudentDetails member={m} student={s.student} canEdit={user?.role === "org_admin" || user?.permissions?.editStudents === true} />}
       {m.role !== "student" && (
         <ProfileDetails member={m} roleLabel={roleLabel} canEdit={user?.role === "org_admin" || (user?.role === "manager" && m.role === "employee")} />
+      )}
+      {m.role !== "student" && canUseReimbursements(user) && (user?._id === m._id ? user?.permissions?.reimbursementsViewOwn === true : user?.permissions?.reimbursementsViewAll === true) && (
+        <ProfileReimbursements userId={m._id} />
       )}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         {s.leave && (

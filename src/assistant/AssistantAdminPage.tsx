@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Eye, EyeOff } from "lucide-react";
+import { GeminiKeys, type KeySlot } from "@/assistant/GeminiKeys";
 import { useMcqApi } from "@/mcq/lib/api";
 import { formatDuration } from "@/tickets/lib/types";
 import { formatDateTime } from "@/lib/utils";
@@ -32,6 +32,8 @@ interface Stats {
 }
 
 interface Setup {
+  keys: KeySlot[];
+  failover: boolean;
   hasKey: boolean;
   keyHint: string;
   knowledge: string;
@@ -56,29 +58,12 @@ function SetupTab() {
   const api = useMcqApi();
   const { toast } = useToast();
   const { data, isError, refetch } = useQuery({ queryKey: [SETUP_URL], queryFn: () => api.get<Setup>(SETUP_URL) });
-  const [apiKey, setApiKey] = useState("");
-  const [showKey, setShowKey] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const onError = (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" });
   const saved = (next: Setup) => queryClient.setQueryData([SETUP_URL], next);
 
-  const saveKey = useMutation({
-    mutationFn: () => api.put<Setup>(`${SETUP_URL}/key`, { apiKey }),
-    onSuccess: (next) => { saved(next); setApiKey(""); setShowKey(false); refreshWidget(); toast({ title: "API key saved" }); },
-    onError,
-  });
-  const testKey = useMutation({
-    mutationFn: () => api.post<{ message: string; setup: Setup }>(`${SETUP_URL}/test`),
-    onSuccess: (res) => { saved(res.setup); toast({ title: "Connection works", description: res.message }); },
-    onError: (err: Error) => { onError(err); queryClient.invalidateQueries({ queryKey: [SETUP_URL] }); },
-  });
-  const removeKey = useMutation({
-    mutationFn: () => api.delete<Setup>(`${SETUP_URL}/key`),
-    onSuccess: (next) => { saved(next); refreshWidget(); toast({ title: "API key removed" }); },
-    onError,
-  });
   const saveSettings = useMutation({
-    mutationFn: (body: { enabled?: boolean; model?: string }) => api.put<Setup>(`${SETUP_URL}/settings`, body),
+    mutationFn: (body: { enabled?: boolean; failover?: boolean; model?: string }) => api.put<Setup>(`${SETUP_URL}/settings`, body),
     onSuccess: (next) => { saved(next); refreshWidget(); toast({ title: "Assistant settings saved" }); },
     onError,
   });
@@ -122,30 +107,12 @@ function SetupTab() {
           </div>
           <p className="text-sm" data-testid="text-key-status">
             {data.hasKey
-              ? `A key ending in ${data.keyHint} is saved. Your organization uses only this key.`
+              ? "Your organization uses only its own keys below."
               : data.platformAvailable
                 ? "No key of your own yet. Your organization shares the platform's key, with an hourly limit. Add your own key for your own quota."
                 : "No key saved yet. The assistant stays off until you add one."}
           </p>
-          {data.lastTest && (
-            <p className={`text-xs ${data.lastTest.ok ? "text-green-700 dark:text-green-400" : "text-destructive"}`} data-testid="text-key-last-test">
-              Connection {data.lastTest.ok ? "working" : "failed"} · checked {formatDateTime(data.lastTest.at)}
-            </p>
-          )}
-          <form className="flex flex-col sm:flex-row gap-2" onSubmit={(e) => { e.preventDefault(); saveKey.mutate(); }}>
-            <div className="relative flex-1">
-              <Label htmlFor="gemini-key" className="sr-only">Gemini API key</Label>
-              <Input id="gemini-key" type={showKey ? "text" : "password"} autoComplete="off" spellCheck={false} placeholder={data.hasKey ? "Paste a new key to replace it" : "Paste your Gemini API key"} value={apiKey} onChange={(e) => setApiKey(e.target.value)} className="pr-10" data-testid="input-gemini-key" />
-              <button type="button" onClick={() => setShowKey(!showKey)} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label={showKey ? "Hide key" : "Show key"} data-testid="button-toggle-key">
-                {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-            <Button type="submit" disabled={!apiKey.trim() || saveKey.isPending} data-testid="button-save-key">{saveKey.isPending ? "Checking..." : data.hasKey ? "Replace Key" : "Save Key"}</Button>
-          </form>
-          <div className="flex gap-2 flex-wrap">
-            <Button variant="outline" size="sm" disabled={!data.hasKey || testKey.isPending} onClick={() => testKey.mutate()} data-testid="button-test-key">{testKey.isPending ? "Testing..." : "Test Connection"}</Button>
-            {data.hasKey && <Button variant="ghost" size="sm" disabled={removeKey.isPending} onClick={() => removeKey.mutate()} data-testid="button-remove-key">Remove Key</Button>}
-          </div>
+          <GeminiKeys<Setup> setup={data} url={SETUP_URL} onSaved={(next) => { saved(next); refreshWidget(); }} onFailover={(failover) => saveSettings.mutate({ failover })} />
           {data.hasKey && (
             <div className="space-y-1 max-w-sm">
               <Label htmlFor="assistant-model">Model</Label>

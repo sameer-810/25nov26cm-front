@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "NF Skills Portal",
+    "name": "Akbar Academy IT",
     "slug": "nfskills-portal-web",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -18,8 +18,8 @@
     "android": {
       "package": "com.nfskills.portal",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
-        "backgroundColor": "#ffffff"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0157bf"
       },
       "permissions": [
         "android.permission.CAMERA",
@@ -35,7 +35,7 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/icon.png",
+          "image": "./assets/splash-icon.png",
           "imageWidth": 160,
           "backgroundColor": "#ffffff"
         }

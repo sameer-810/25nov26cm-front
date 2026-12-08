@@ -80,8 +80,15 @@ function BatchDialog({ batch, isAdmin, open, onClose }: { batch: Batch | null; i
   const term = studentSearch.trim().toLowerCase();
   const shown = term ? students.filter((s) => `${nameOf(s)} ${s.userId || ""}`.toLowerCase().includes(term)) : students;
   const toggle = (id: string, on: boolean) => set("students", on ? [...form.students, id] : form.students.filter((s) => s !== id));
-  const ready = !!form.batchName.trim() && !!form.startDate && (!askEnd || (!!form.endDate && form.endDate >= form.startDate))
-    && !scheduleError(form.schedule) && (!!batch || (!!form.courseId && (!isAdmin || !!form.teacherId)));
+  // Why Create is greyed out, shown beside it.
+  const blocked = !batch && !form.courseId ? "Choose a course"
+    : !batch && isAdmin && !form.teacherId ? "Choose a teacher"
+    : !form.batchName.trim() ? "Enter a batch name"
+    : !form.startDate ? "Pick a start date (a future date is fine for an upcoming batch)"
+    : askEnd && !form.endDate ? "Pick an end date: this course has no duration"
+    : askEnd && form.endDate < form.startDate ? "The end date is before the start date"
+    : scheduleError(form.schedule) || "";
+  const ready = !blocked;
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -121,7 +128,8 @@ function BatchDialog({ batch, isAdmin, open, onClose }: { batch: Batch | null; i
               ))}
             </div>
           </fieldset>
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {blocked && <p className="mr-auto text-sm text-amber-700 dark:text-amber-400" role="status" data-testid="text-batch-blocked">{blocked}</p>}
             <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
             <Button type="submit" disabled={!ready || save.isPending} data-testid="button-save-batch">
               {save.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}{batch ? "Save" : "Create Batch"}

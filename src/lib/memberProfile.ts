@@ -13,7 +13,9 @@ export interface MemberProfile {
   period: { from: string; to: string };
   sections: {
     student?: {
-      batches: { _id: string; batchName: string; course: string; status: string }[];
+      batches: { _id: string; batchName: string; courseId: string | null; course: string; status: string; teacher: string; startDate: string; endDate: string }[];
+      courses: { _id: string; title: string; enrolled: boolean; status: string }[];
+      history: { _id: string; kind: string; createdAt: string; batch: string; course: string; teacher: string; previousTeacher: string; by: string }[];
       missing: string[];
       completion: number;
       import: { fileName: string; row: number; original: Record<string, string>; extra: Record<string, string>; warnings: string[]; timesImported: number; createdAt: string; updatedAt: string } | null;
