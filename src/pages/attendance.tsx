@@ -3,6 +3,7 @@ import { downloadAuthorized } from "@/lib/download";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
+import { marksAllStudents } from "@/academy/lib/academy";
 import { localDateString, formatTime12, formatClock } from "@/lib/utils";
 import { queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,7 +38,8 @@ function SourceTag({ source }: { source?: string | null }) {
   return <span className="ml-1.5 text-xs text-muted-foreground/80" data-testid="text-attendance-source">· {sourceLabels[source]}</span>;
 }
 
-function getRoleTabs(role: string, orgType?: string) {
+function getRoleTabs(role: string, orgType?: string, allStudents = false) {
+  const students = { value: "student", label: "Student Attendance", roleFilter: "student" };
   if (role === "org_admin") {
     const machines = { value: "biometric", label: "Fingerprint Machines", roleFilter: null };
     // Member accounts whose admin ticked Attendance.
@@ -68,10 +70,12 @@ function getRoleTabs(role: string, orgType?: string) {
     return [
       { value: "my", label: "My Attendance", roleFilter: null },
       { value: "employee", label: "Employee Attendance", roleFilter: "employee" },
+      ...(allStudents ? [students] : []),
     ];
   }
   return [
     { value: "my", label: "My Attendance", roleFilter: null },
+    ...(allStudents ? [students] : []),
   ];
 }
 
@@ -79,7 +83,7 @@ export default function AttendancePage() {
   const { token, user } = useAuth();
   const { toast } = useToast();
   const orgType = user?.organizationId?.type;
-  const tabs = getRoleTabs(user?.role || "", orgType);
+  const tabs = getRoleTabs(user?.role || "", orgType, marksAllStudents(user));
   const [activeTab, setActiveTab] = useState(tabs[0]?.value || "my");
 
   const { data: myRecords, isLoading: myLoading } = useQuery({
@@ -290,6 +294,9 @@ function TeamAttendanceTab({ roleFilter, token, viewerRole = "", orgType }: { ro
   const { toast } = useToast();
   const today = localDateString();
   const [selectedPolicyId, setSelectedPolicyId] = useState<string>("");
+  // Students can be narrowed to one course or one batch.
+  const [courseId, setCourseId] = useState("");
+  const [batchId, setBatchId] = useState("");
 
   const { data: policies } = useQuery({
     queryKey: ["/api/policy"],
@@ -306,10 +313,13 @@ function TeamAttendanceTab({ roleFilter, token, viewerRole = "", orgType }: { ro
   const policyIdParam = effectivePolicyId;
 
   const { data, isLoading } = useQuery({
-    queryKey: ["/api/attendance/daily-list", roleFilter, effectivePolicyId],
+    queryKey: ["/api/attendance/daily-list", roleFilter, effectivePolicyId, courseId, batchId],
+    placeholderData: (previous: any) => previous,
     queryFn: async () => {
       let url = `/api/attendance/daily-list?roleFilter=${roleFilter}`;
       if (policyIdParam) url += `&policyId=${policyIdParam}`;
+      if (batchId) url += `&batchId=${batchId}`;
+      else if (courseId) url += `&courseId=${courseId}`;
       const res = await apiFetch(url, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -322,6 +332,7 @@ function TeamAttendanceTab({ roleFilter, token, viewerRole = "", orgType }: { ro
     mutationFn: async ({ userId, status }: { userId: string; status: string }) => {
       const body: any = { userId, status };
       if (policyIdParam) body.policyId = policyIdParam;
+      if (batchId) body.batchId = batchId;
       const res = await apiFetch("/api/attendance/mark-for-user", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -344,6 +355,7 @@ function TeamAttendanceTab({ roleFilter, token, viewerRole = "", orgType }: { ro
     mutationFn: async (userIds: string[]) => {
       const body: any = { userIds, status: "present" };
       if (policyIdParam) body.policyId = policyIdParam;
+      if (batchId) body.batchId = batchId;
       const res = await apiFetch("/api/attendance/mark-bulk", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -366,6 +378,7 @@ function TeamAttendanceTab({ roleFilter, token, viewerRole = "", orgType }: { ro
     mutationFn: async (userIds: string[]) => {
       const body: any = { userIds, status: "absent" };
       if (policyIdParam) body.policyId = policyIdParam;
+      if (batchId) body.batchId = batchId;
       const res = await apiFetch("/api/attendance/mark-bulk", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -435,6 +448,8 @@ function TeamAttendanceTab({ roleFilter, token, viewerRole = "", orgType }: { ro
   const pendingCount = pendingApprovalMembers.length;
   const roleLabel = roleFilter === "student" ? "Students" : roleFilter === "teacher" ? "Teachers" : roleFilter === "manager" ? "Managers" : roleFilter === "member" ? "Members" : "Employees";
   const hasMultiplePolicies = policies && policies.length > 1;
+  const batchOptions: { _id: string; batchName: string; courseId: string | null; course: string }[] = data?.batches || [];
+  const courseOptions = [...new Map(batchOptions.filter((b) => b.courseId).map((b) => [b.courseId as string, { _id: b.courseId as string, title: b.course }])).values()];
   const selectedPolicyName = effectivePolicyId
     ? policies?.find((p: any) => p._id === effectivePolicyId)?.name
     : null;
@@ -454,6 +469,26 @@ function TeamAttendanceTab({ roleFilter, token, viewerRole = "", orgType }: { ro
                 </Badge>
               )}
             </CardTitle>
+            {roleFilter === "student" && batchOptions.length > 0 && (
+              <>
+                {courseOptions.length > 1 && (
+                  <Select value={courseId || "all"} onValueChange={(v) => { setCourseId(v === "all" ? "" : v); setBatchId(""); }}>
+                    <SelectTrigger className="w-[170px]" aria-label="Course" data-testid="select-attendance-course"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All courses</SelectItem>
+                      {courseOptions.map((c) => <SelectItem key={c._id} value={c._id}>{c.title}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                )}
+                <Select value={batchId || "all"} onValueChange={(v) => setBatchId(v === "all" ? "" : v)}>
+                  <SelectTrigger className="w-[170px]" aria-label="Batch" data-testid="select-attendance-batch"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All batches</SelectItem>
+                    {batchOptions.filter((b) => !courseId || b.courseId === courseId).map((b) => <SelectItem key={b._id} value={b._id}>{b.batchName}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </>
+            )}
             {hasMultiplePolicies && (
               <Select value={effectivePolicyId} onValueChange={setSelectedPolicyId}>
                 <SelectTrigger className="w-[180px]" data-testid="select-session-filter">

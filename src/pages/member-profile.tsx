@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { RemoteImage } from "@/components/remote-image";
 import { ArrowLeft, Camera, FileSpreadsheet, FileText, Pencil } from "lucide-react";
 import { hoursOf, profilePdf, type MemberProfile } from "@/lib/memberProfile";
-import { canUseAcademy, canUseProgress } from "@/academy/lib/academy";
+import { canUseAcademy, canUseProgress, canUseReferrals } from "@/academy/lib/academy";
 import StudentFees from "@/academy/components/StudentFees";
 import StudentLectureSection from "@/academy/components/StudentLectureSection";
 import { ProfileDetails } from "@/components/members/ProfileDetails";
@@ -24,6 +24,7 @@ import { StudentDetails, studentName } from "@/components/members/StudentDetails
 import { AcademicInfo } from "@/components/members/AcademicInfo";
 import { canUseReimbursements } from "@/academy/lib/academy";
 import { ProfileReimbursements } from "@/reimbursements/ProfileReimbursements";
+import { ReferralHistoryCard } from "@/academy/components/ReferralHistoryCard";
 import { LEAVE_TYPE_LABELS } from "@/lib/leave";
 import { formatDateTime } from "@/lib/utils";
 
@@ -188,6 +189,7 @@ export default function MemberProfilePage() {
       </div>
       {m.role === "student" && user?.role !== "student" && canUseProgress(user) && <StudentLectureSection studentId={id} />}
       {m.role === "student" && user?.role !== "student" && canUseAcademy(user, "fees") && <StudentFees studentId={id} isAdmin={user?.role === "org_admin"} />}
+      {m.role === "student" && canUseReferrals(user) && <ReferralHistoryCard userId={m._id} />}
       {!Object.keys(s).length &&<p className="text-sm text-muted-foreground">Nothing to show for this member with your access.</p>}
     </div>
   );

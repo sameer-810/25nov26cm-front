@@ -1,10 +1,10 @@
 import type { ComponentType } from "react";
 import {
   LayoutDashboard, Building2, Users, CalendarCheck, CalendarOff, Settings, Timer, MessageCircle, Files, Receipt,
-  ClipboardList, LifeBuoy, Bot, PhoneCall, UserPlus, Wallet, CalendarDays, TrendingUp, BarChart3, Layers, BookOpen, Share2, GraduationCap,
+  ClipboardList, LifeBuoy, Bot, PhoneCall, UserPlus, Wallet, CalendarDays, TrendingUp, BarChart3, Layers, BookOpen, Share2, GraduationCap, Gift,
 } from "lucide-react";
 import type { useAuth } from "@/lib/auth";
-import { canUseReimbursements, canSeeMembers, canSeeShared, canUseAcademy, canUseAcademyPage, canUseCrm, canUseProgress, canUseStudentDirectory, canUseTickets, canUseTimeTracking, memberHasAttendance, permitted } from "@/academy/lib/academy";
+import { canUseReimbursements, canSeeMembers, canSeeShared, canUseAcademy, canUseAcademyPage, canUseCrm, canUseDocuments, canReferFriend, canUseReferrals, canUseProgress, canUseStudentDirectory, canUseTickets, canUseTimeTracking, memberHasAttendance, permitted } from "@/academy/lib/academy";
 import { hasMcqAccess } from "@/mcq/lib/roles";
 
 export interface NavItem {
@@ -41,8 +41,11 @@ export function navItemsFor(user: User): NavItem[] {
     if (canUseTimeTracking(user)) items.push({ group: "Attendance", title: "Time Tracking", url: "/time-tracking", icon: Timer });
     if (hasMcqAccess(user)) items.push({ group: "Academic", title: "MCQ", url: "/mcq", icon: ClipboardList });
     items.push(...academyPages(user));
+    if (canUseAcademy(user, "fees")) items.push({ group: "Academic", title: "Fees", url: "/fees", icon: Wallet });
     if (canSeeMembers(user)) items.push({ group: "People", title: "Members", url: "/members", icon: Users });
     if (canUseCrm(user)) items.push({ group: "CRM", title: "Leads", url: "/enquiries", icon: PhoneCall });
+    if (canUseAcademy(user, "admissions")) items.push({ group: "Academic", title: "Admissions", url: "/admissions", icon: UserPlus });
+    if (canUseReferrals(user)) items.push({ group: "CRM", title: "Referrals", url: "/referrals", icon: Gift });
     items.push({ group: "Communication", title: "Tickets", url: "/tickets", icon: LifeBuoy });
     if (permitted(user, "chat")) items.push({ group: "Communication", title: "Chat", url: "/chat", icon: MessageCircle });
     if (user.permissions?.performanceReports === true) items.push({ group: "Records", title: "Reports", url: "/reports", icon: BarChart3 });
@@ -68,7 +71,7 @@ export function navItemsFor(user: User): NavItem[] {
   if (["org_admin", "teacher", "manager"].includes(user.role) && permitted(user, "communication") && orgType !== "company") {
     items.push({ group: "Communication", title: "WhatsApp", url: "/whatsapp", icon: MessageCircle });
   }
-  items.push({ group: "Records", title: "Documents", url: "/documents", icon: Files });
+  if (canUseDocuments(user)) items.push({ group: "Records", title: "Documents", url: "/documents", icon: Files });
   if (canSeeShared(user)) items.push({ group: "Records", title: "Shared with me", url: "/shared", icon: Share2 });
   if (user.role === "org_admin" || user.permissions?.performanceReports === true) items.push({ group: "Records", title: "Reports", url: "/reports", icon: BarChart3 });
   items.push({ group: "Administration", title: "Settings", url: "/settings", icon: Settings });
@@ -79,6 +82,8 @@ export function navItemsFor(user: User): NavItem[] {
   if (hasMcqAccess(user)) items.push({ group: "Academic", title: "MCQ", url: "/mcq", icon: ClipboardList });
   if (canUseCrm(user)) items.push({ group: "CRM", title: "Leads", url: "/enquiries", icon: PhoneCall });
   if (canUseAcademy(user, "admissions")) items.push({ group: "Academic", title: "Admissions", url: "/admissions", icon: UserPlus });
+  if (canUseReferrals(user)) items.push({ group: "CRM", title: "Referrals", url: "/referrals", icon: Gift });
+  if (canReferFriend(user)) items.push({ group: "Academic", title: "Refer a Friend", url: "/refer", icon: Gift });
   if (canUseAcademy(user, "fees")) items.push({ group: "Academic", title: "Fees", url: "/fees", icon: Wallet });
   if (canUseAcademy(user, "lectures")) items.push({ group: "Academic", title: "Lectures", url: "/lectures", icon: CalendarDays });
   items.push(...academyPages(user));

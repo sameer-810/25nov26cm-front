@@ -35,7 +35,8 @@ export default function EnquiriesPage() {
   const [openId, setOpenId] = useState("");
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const canAssign = !TELECALLER_ROLES.includes(user?.role || "");
+  // Managers and anyone with "All Leads" (e.g. an Arranger) assign leads, unless the admin limited them to their own.
+  const canAssign = (!TELECALLER_ROLES.includes(user?.role || "") || user?.permissions?.crmAllLeads === true) && !["assigned", "own"].includes(user?.crmScope || "");
   // A telecaller hands their own leads on only with the admin's "Transfer leads" permission.
   const canTransfer = canAssign || user?.permissions?.crmTransfer === true;
   const isAcademy = (user?.organizationId as { type?: string } | undefined)?.type === "academy";
@@ -61,6 +62,11 @@ export default function EnquiriesPage() {
     enabled: canTransfer,
   });
 
+  const claim = useMutation({
+    mutationFn: (id: string) => api.post(`/api/enquiries/${id}/claim`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/enquiries"] }),
+    onError: (e: Error) => toast({ title: "Couldn't claim the lead", description: e.message, variant: "destructive" }),
+  });
   const create = useMutation({
     mutationFn: () => api.post("/api/enquiries", Object.fromEntries(Object.entries(form).filter(([, value]) => value))),
     onSuccess: () => {
@@ -167,6 +173,9 @@ export default function EnquiriesPage() {
                   <button type="button" className="font-medium hover:underline text-left" onClick={() => setOpenId(enquiry._id)} data-testid={`button-open-enquiry-${enquiry._id}`}>{enquiry.name}</button>
                   <StatusBadge status={enquiry.status} tone={STAGE_TONES[enquiry.stage || stageOf(enquiry.status)]} />
                   {enquiry.ticketId && <span className="text-xs text-muted-foreground">{enquiry.ticketId.ticketKey}</span>}
+                  {canAssign && !enquiry.assignedTo && (
+                    <Button size="sm" variant="outline" className="ml-auto h-7" disabled={claim.isPending} onClick={(e) => { e.stopPropagation(); claim.mutate(enquiry._id); }} data-testid={`button-claim-${enquiry._id}`}>Claim</Button>
+                  )}
                   {enquiry.nextFollowUpDate && data && enquiry.nextFollowUpDate <= data.today && isOpenLead(enquiry.status) && (
                     <span className="text-xs font-medium text-destructive">Follow-up due</span>
                   )}

@@ -284,11 +284,11 @@ export default function FeesPage() {
           <TabsList>
             <TabsTrigger value="invoices" data-testid="tab-fees-invoices">Invoices</TabsTrigger>
             <TabsTrigger value="plans" data-testid="tab-fees-plans">Plans</TabsTrigger>
-            <TabsTrigger value="report" data-testid="tab-fees-report">Report</TabsTrigger>
+            {isAdmin && <TabsTrigger value="report" data-testid="tab-fees-report">Report</TabsTrigger>}
           </TabsList>
           <TabsContent value="invoices"><Invoices isAdmin={isAdmin} isStudent={false} /></TabsContent>
           <TabsContent value="plans"><FeePlans isAdmin={isAdmin} /></TabsContent>
-          <TabsContent value="report"><FeeReportPanel /></TabsContent>
+          {isAdmin && <TabsContent value="report"><FeeReportPanel /></TabsContent>}
         </Tabs>
       )}
     </div>

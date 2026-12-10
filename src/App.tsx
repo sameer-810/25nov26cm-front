@@ -10,7 +10,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { getInitials, formatDateTime } from "@/lib/utils";
 import { hasMcqAccess } from "@/mcq/lib/roles";
-import { canSeeMembers, canSeeShared, canUseAcademy, canUseAcademyPage, canUseCrm, canUseProgress, canUseReimbursements, canUseStudentDirectory, canUseTickets, canUseTimeTracking, featureOn, memberHasAttendance, permitted } from "@/academy/lib/academy";
+import { canSeeMembers, canSeeShared, canUseAcademy, canUseAcademyPage, canUseCrm, canUseDocuments, canReferFriend, canUseReferrals, canUseProgress, canUseReimbursements, canUseStudentDirectory, canUseTickets, canUseTimeTracking, featureOn, memberHasAttendance, permitted } from "@/academy/lib/academy";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -40,6 +40,8 @@ const TicketsRouter = lazy(() => import("@/tickets/TicketsRouter"));
 const EnquiriesPage = lazy(() => import("@/academy/pages/EnquiriesPage"));
 const SharedPage = lazy(() => import("@/pages/shared"));
 const AdmissionsPage = lazy(() => import("@/academy/pages/AdmissionsPage"));
+const ReferralsPage = lazy(() => import("@/academy/pages/ReferralsPage"));
+const ReferFriendPage = lazy(() => import("@/academy/pages/ReferFriendPage"));
 const FeesPage = lazy(() => import("@/academy/pages/FeesPage"));
 const LecturesPage = lazy(() => import("@/academy/pages/LecturesPage"));
 const BatchesPage = lazy(() => import("@/academy/pages/BatchesPage"));
@@ -74,6 +76,7 @@ import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { applyBrandingCss, saveBranding, useBranding } from "@/lib/branding";
 import { RemoteImage } from "@/components/remote-image";
+import { AlertCenter } from "@/components/notifications/AlertCenter";
 
 const NOTIFICATION_WINDOW_MS = 5 * 60 * 60 * 1000;
 
@@ -92,7 +95,9 @@ function NotificationBell() {
       if (Array.isArray(json)) return { notifications: json, total: json.length, unreadCount: json.filter((n: any) => !n.isRead).length };
       return json;
     },
-    refetchInterval: 30000,
+    // Quick enough for a ticket alert to ring within seconds; keeps polling in a background tab.
+    refetchInterval: 15000,
+    refetchIntervalInBackground: true,
   });
 
   // The server sends the last five hours; this keeps the list right between fetches as time passes.
@@ -141,6 +146,7 @@ function NotificationBell() {
           </Badge>
         )}
       </Button>
+      <AlertCenter notifications={notifResponse?.notifications} />
       {open && (
         <div className="absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-2rem)] max-h-96 overflow-y-auto bg-popover border rounded-lg shadow-lg z-50" data-testid="dropdown-notifications">
           <div className="flex items-center justify-between p-3 border-b">
@@ -286,6 +292,21 @@ function AuthenticatedRouter() {
             <Suspense fallback={<McqFallback />}><EnquiriesPage /></Suspense>
           </Route>
         )}
+        {canUseAcademy(user, "fees") && (
+          <Route path="/fees">
+            <Suspense fallback={<McqFallback />}><FeesPage /></Suspense>
+          </Route>
+        )}
+        {canUseAcademy(user, "admissions") && (
+          <Route path="/admissions">
+            <Suspense fallback={<McqFallback />}><AdmissionsPage /></Suspense>
+          </Route>
+        )}
+        {canUseReferrals(user) && (
+          <Route path="/referrals">
+            <Suspense fallback={<McqFallback />}><ReferralsPage /></Suspense>
+          </Route>
+        )}
         {canUseReimbursements(user) && <Route path="/reimbursements" component={ReimbursementsPage} />}
         {permitted(user, "chat") && <Route path="/chat" component={ChatPage} />}
         {canSeeShared(user) && (
@@ -346,10 +367,10 @@ function AuthenticatedRouter() {
       )}
       {permitted(user, "chat") && <Route path="/chat" component={ChatPage} />}
       <Route path="/settings" component={SettingsPage} />
-      {["org_admin", "teacher", "manager"].includes(user?.role || "") && (
+      {canUseDocuments(user) && (
         <Route path="/document-templates" component={DocumentTemplatesPage} />
       )}
-      {user?.role !== "superadmin" && (
+      {canUseDocuments(user) && (
         <Route path="/documents" component={DocumentsPage} />
       )}
       {canSeeShared(user) && (
@@ -384,6 +405,16 @@ function AuthenticatedRouter() {
       {canUseAcademy(user, "admissions") && (
         <Route path="/admissions">
           <Suspense fallback={<McqFallback />}><AdmissionsPage /></Suspense>
+        </Route>
+      )}
+      {canUseReferrals(user) && (
+        <Route path="/referrals">
+          <Suspense fallback={<McqFallback />}><ReferralsPage /></Suspense>
+        </Route>
+      )}
+      {canReferFriend(user) && (
+        <Route path="/refer">
+          <Suspense fallback={<McqFallback />}><ReferFriendPage /></Suspense>
         </Route>
       )}
       {canUseAcademy(user, "fees") && (

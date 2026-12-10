@@ -72,7 +72,7 @@ export default function StudentFees({ studentId, isAdmin }: { studentId: string;
 
             <div className="space-y-2">
               <p className="text-sm font-medium">Payment history</p>
-              {!data.payments.length && <p className="text-sm text-muted-foreground">No payments yet.</p>}
+              {!data.payments.length && <p className="text-sm text-muted-foreground">{data.paymentsHidden ? "Payment history isn't part of your access." : "No payments yet."}</p>}
               {!!data.payments.length && (
                 <ul className="divide-y rounded-md border text-sm" data-testid="list-student-payments">
                   {data.payments.map((p) => (

@@ -89,6 +89,7 @@ export default function MembersPage() {
     assignedSchedules: [] as string[],
     roleIds: [] as string[],
     extraRoles: [] as string[],
+    crmScope: "",
   });
 
   const { data: members, isLoading, isError: membersError, refetch: refetchMembers } = useQuery({
@@ -348,6 +349,7 @@ export default function MembersPage() {
       role: roleValue,
       roleIds: (member.roleIds || []).map(String),
       extraRoles: member.extraRoles || [],
+      crmScope: member.crmScope || "",
       password: "",
       biometricId: member.biometricId || "",
       managerId: member.managerId ? String(member.managerId._id || member.managerId) : "",
@@ -955,6 +957,7 @@ export default function MembersPage() {
               // a role change they are recalculated and adjusted on the next edit.
               if (user?.role !== "org_admin" || !rolesChanged) delete data.roleIds;
               if (user?.role !== "org_admin" || [...data.extraRoles].sort().join() === [...(selectedMember.extraRoles || [])].sort().join()) delete data.extraRoles;
+              if (user?.role !== "org_admin" || data.crmScope === (selectedMember.crmScope || "")) delete data.crmScope;
               if (editsAccess && !roleChanged && !rolesChanged && editAccess.dirty) data.access = editAccess.value;
               updateUser.mutate({ id: selectedMember._id, data });
             }
@@ -1066,6 +1069,20 @@ export default function MembersPage() {
             )}
             {user?.role === "org_admin" && selectedMember?._id !== user._id && (
               <ExtraRolesField mainRole={getRoleName(editForm.role)} value={editForm.extraRoles} onChange={(extraRoles) => setEditForm({ ...editForm, extraRoles })} disabled={updateUser.isPending} />
+            )}
+            {user?.role === "org_admin" && selectedMember?._id !== user._id && !["student", "org_admin"].includes(getRoleName(editForm.role)) && (
+              <div className="space-y-1">
+                <Label htmlFor="edit-crm-scope">Lead access (CRM)</Label>
+                <Select value={editForm.crmScope || "default"} onValueChange={(v) => setEditForm({ ...editForm, crmScope: v === "default" ? "" : v })}>
+                  <SelectTrigger id="edit-crm-scope" data-testid="select-crm-scope"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="default">As their role and permissions allow</SelectItem>
+                    <SelectItem value="all">All leads</SelectItem>
+                    <SelectItem value="assigned">Only leads assigned to them</SelectItem>
+                    <SelectItem value="own">Only leads they created</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             )}
             {editsAccess && (
               <Collapsible className="rounded-md border" data-testid="edit-access-management">

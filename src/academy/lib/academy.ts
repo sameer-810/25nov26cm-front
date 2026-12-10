@@ -1,8 +1,8 @@
 export type AcademyFeature = "admissions" | "fees" | "lectures";
 
 const FEATURE_ROLES: Record<AcademyFeature, string[]> = {
-  admissions: ["org_admin", "manager"],
-  fees: ["org_admin", "manager", "student"],
+  admissions: ["org_admin", "manager", "teacher", "employee", "member"],
+  fees: ["org_admin", "manager", "teacher", "employee", "member", "student"],
   lectures: ["org_admin", "manager", "teacher", "student"],
 };
 
@@ -58,6 +58,8 @@ export const canUseReimbursements = (user: AcademyUser | null | undefined): bool
 // Decides what's shown. The server enforces the same rules on every request.
 export function canUseAcademy(user: AcademyUser | null | undefined, feature: AcademyFeature): boolean {
   const org = user?.organizationId;
+  // Fees for staff is a switch their admin gives them; it is never assumed.
+  if (feature === "fees" && !["org_admin", "student"].includes(user?.role || "") && user?.permissions?.fees !== true) return false;
   return org?.type === "academy" && permitted(user, feature) && FEATURE_ROLES[feature].includes(user?.role || "");
 }
 
@@ -65,7 +67,27 @@ export function canUseAcademy(user: AcademyUser | null | undefined, feature: Aca
 // Which batches and courses appear is decided by the server (teachers and students: their own).
 export const canUseAcademyPage = (user: AcademyUser | null | undefined, key: "batches" | "syllabus"): boolean =>
   user?.organizationId?.type === "academy" && featureOn(user, "lectures")
-  && (canUseAcademy(user, "lectures") || user?.permissions?.[key] === true);
+  && (canUseAcademy(user, "lectures") || user?.permissions?.[key] === true || canManageBatches(user));
+
+// Refer a Friend: every student of an academy with Admissions on. Students never see the staff side.
+export const canReferFriend = (user: AcademyUser | null | undefined): boolean =>
+  user?.role === "student" && user.organizationId?.type === "academy" && featureOn(user, "admissions");
+
+// Working referrals: the admin, and staff given "Referrals" (assigned) or "All Referrals".
+export const canUseReferrals = (user: AcademyUser | null | undefined): boolean =>
+  !!user && user.organizationId?.type === "academy" && featureOn(user, "admissions")
+  && (user.role === "org_admin" || (user.role !== "student" && user.permissions?.referrals === true));
+
+// Document templates and generation: admins and managers only.
+export const canUseDocuments = (user: AcademyUser | null | undefined): boolean => ["org_admin", "manager"].includes(user?.role || "");
+
+// Creating, editing and archiving any batch: the admin, and anyone given "Manage Batches".
+export const canManageBatches = (user: AcademyUser | null | undefined): boolean =>
+  !!user && (user.role === "org_admin" || (user.role !== "student" && user.permissions?.manageBatches === true));
+
+// Marking any student's attendance without being their teacher: "Student Attendance".
+export const marksAllStudents = (user: AcademyUser | null | undefined): boolean =>
+  !!user && user.organizationId?.type === "academy" && ["manager", "employee", "member"].includes(user.role) && user.permissions?.studentAttendance === true;
 
 // The student directory: admins, teachers (their own students) and staff with "All Students".
 export const canUseStudentDirectory = (user: AcademyUser | null | undefined): boolean =>
@@ -259,12 +281,13 @@ export interface Payment {
   // The amount the student import brought in as already received: an opening balance.
   imported?: boolean;
 }
-export interface InvoiceDetail extends Invoice { payments: Payment[] }
+export interface InvoiceDetail extends Invoice { payments: Payment[]; paymentsHidden?: boolean }
 // One student's account, from GET /api/fees/students/:id.
 export interface StudentAccount {
   summary: { billedMinor: number; paidMinor: number; outstandingMinor: number; overdueMinor: number; nextDueDate: string; status: "none" | "pending" | "partial" | "paid" | "overdue" };
   invoices: Invoice[];
   payments: (Payment & { invoiceId: { _id: string; invoiceKey: string; title: string } })[];
+  paymentsHidden?: boolean;
 }
 export interface Receipt extends Payment { invoice: { invoiceKey: string; title: string; studentName: string; amountMinor: number } }
 export interface FeeReport {

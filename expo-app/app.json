@@ -39,6 +39,17 @@
           "imageWidth": 160,
           "backgroundColor": "#ffffff"
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0157bf",
+          "sounds": [
+            "./assets/sounds/notify.wav",
+            "./assets/sounds/reminder.wav",
+            "./assets/sounds/ticket.wav"
+          ]
+        }
       ]
     ],
     "owner": "timetime77783s-team",

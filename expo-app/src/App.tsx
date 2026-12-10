@@ -7,7 +7,9 @@ import * as Sharing from "expo-sharing";
 import { File, Paths } from "expo-file-system";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
+import * as Notifications from "expo-notifications";
 import { BRIDGE_SCRIPT } from "./bridge";
+import { pathOf, registerForPush } from "./notifications";
 
 // The portal's web address. GitHub Actions sets it from the WEB_URL repository variable; it is a
 // public address, not a secret. Everything the app shows comes from this site and its API.
@@ -37,6 +39,28 @@ function Portal() {
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [colors, setColors] = useState({ primary: "#ffffff", background: "#f5f6f8" });
+  const push = useRef<{ token: string; platform: string } | null>(null);
+  const pendingPath = useRef<string | null>(null);
+
+  // Hands the push token to the page, which registers it for whoever is signed in.
+  const sendToken = useCallback(() => {
+    if (!push.current) return;
+    web.current?.injectJavaScript(`window.__nfsPushToken = ${JSON.stringify(push.current)}; window.dispatchEvent(new Event("nfs-push-token")); true;`);
+  }, []);
+  // Opens a page of the portal from a tapped notification (e.g. the assigned ticket).
+  const openPath = useCallback((path: string) => {
+    web.current?.injectJavaScript(`window.location.assign(${JSON.stringify(WEB_ORIGIN + path)}); true;`);
+  }, []);
+
+  useEffect(() => {
+    registerForPush().then((t) => { push.current = t; sendToken(); });
+    Notifications.getLastNotificationResponseAsync().then((r) => { pendingPath.current = pathOf(r); });
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => {
+      const path = pathOf(r);
+      if (path) openPath(path);
+    });
+    return () => sub.remove();
+  }, [openPath, sendToken]);
 
   const hideSplash = useCallback(() => { SplashScreen.hideAsync().catch(() => undefined); }, []);
   useEffect(() => {
@@ -93,7 +117,13 @@ function Portal() {
           onMessage={onMessage}
           onShouldStartLoadWithRequest={onNavigate}
           onNavigationStateChange={(state) => { canGoBack.current = state.canGoBack; }}
-          onLoadEnd={() => { setLoading(false); hideSplash(); }}
+          onLoadEnd={() => {
+            setLoading(false);
+            hideSplash();
+            sendToken();
+            // Started by tapping a notification while the app was closed: open its page once loaded.
+            if (pendingPath.current) { const path = pendingPath.current; pendingPath.current = null; openPath(path); }
+          }}
           onError={() => { setFailed(true); setLoading(false); hideSplash(); }}
           applicationNameForUserAgent="NFSkillsApp/1.0"
           javaScriptEnabled

@@ -1,3 +1,5 @@
+import { useAuth } from "@/lib/auth";
+import { ReminderPanel } from "@/components/notifications/ReminderPanel";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
@@ -52,6 +54,7 @@ interface Props {
 }
 
 export default function InvoiceDialog({ id, isAdmin, onClose }: Props) {
+  const { user } = useAuth();
   const api = useMcqApi();
   const { toast } = useToast();
   const [form, setForm] = useState({ amount: "", date: localToday(), method: "cash", reference: "", notes: "" });
@@ -118,7 +121,7 @@ export default function InvoiceDialog({ id, isAdmin, onClose }: Props) {
 
             <div className="space-y-2">
               <p className="text-sm font-medium">Payments</p>
-              {invoice.payments.length === 0 && <p className="text-sm text-muted-foreground">No payments yet</p>}
+              {invoice.payments.length === 0 && <p className="text-sm text-muted-foreground">{invoice.paymentsHidden ? "Payment history isn't part of your access." : "No payments yet"}</p>}
               {invoice.payments.map((p) => (
                 <div key={p._id} className="rounded-lg bg-muted p-3 text-sm flex items-start justify-between gap-3 flex-wrap" data-testid={`payment-${p.receiptKey}`}>
                   <div className="min-w-0">
@@ -172,6 +175,7 @@ export default function InvoiceDialog({ id, isAdmin, onClose }: Props) {
                 </Button>
               </form>
             )}
+            {user?.role !== "student" && <ReminderPanel kind="fee" refId={invoice._id} />}
           </div>
         )}
         {receiptId && <ReceiptDialog id={receiptId} onClose={() => setReceiptId("")} />}

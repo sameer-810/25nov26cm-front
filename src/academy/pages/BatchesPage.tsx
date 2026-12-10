@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Archive, Layers, Loader2, Pencil, Plus, Search, Users } from "lucide-react";
 import { useMcqApi } from "@/mcq/lib/api";
-import { nameOf, peopleOptions, toOptions, type Batch, type BatchStatus, type Course, type Person } from "@/academy/lib/academy";
+import { canManageBatches, nameOf, peopleOptions, toOptions, type Batch, type BatchStatus, type Course, type Person } from "@/academy/lib/academy";
 import { ListState, Picker, StatusBadge } from "@/academy/components/common";
 import { BatchEndDate, needsEndDate } from "@/academy/components/BatchEndDate";
 import { ScheduleField, scheduleError } from "@/academy/components/ScheduleField";
@@ -27,7 +27,7 @@ type Form = typeof EMPTY;
 
 const idOf = (ref?: { _id: string } | null) => ref?._id || "";
 
-function BatchDialog({ batch, isAdmin, open, onClose }: { batch: Batch | null; isAdmin: boolean; open: boolean; onClose: () => void }) {
+function BatchDialog({ batch, manages, open, onClose }: { batch: Batch | null; manages: boolean; open: boolean; onClose: () => void }) {
   const api = useMcqApi();
   const { toast } = useToast();
   const [form, setForm] = useState<Form>(EMPTY);
@@ -56,7 +56,7 @@ function BatchDialog({ batch, isAdmin, open, onClose }: { batch: Batch | null; i
   }
 
   // The end date follows the course's duration; only a course without one asks for it.
-  const duration = (batch ? batch.courseId : courses?.find((c) => c._id === form.courseId))?.duration;
+  const duration = (courses?.find((c) => c._id === form.courseId) || batch?.courseId)?.duration;
   const askEnd = needsEndDate(duration);
 
   const save = useMutation({
@@ -65,8 +65,8 @@ function BatchDialog({ batch, isAdmin, open, onClose }: { batch: Batch | null; i
         batchName: form.batchName.trim(), startDate: form.startDate, schedule: form.schedule, status: form.status, students: form.students,
         ...(askEnd ? { endDate: form.endDate } : {}),
       };
-      if (batch) return api.put<Batch>(`/api/batches/${batch._id}`, body);
-      return api.post<Batch>("/api/batches", { ...body, courseId: form.courseId, ...(isAdmin ? { teacherId: form.teacherId } : {}) });
+      if (batch) return api.put<Batch>(`/api/batches/${batch._id}`, { ...body, ...(manages ? { teacherId: form.teacherId, courseId: form.courseId } : {}) });
+      return api.post<Batch>("/api/batches", { ...body, courseId: form.courseId, ...(manages ? { teacherId: form.teacherId } : {}) });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/batches"] });
@@ -81,8 +81,8 @@ function BatchDialog({ batch, isAdmin, open, onClose }: { batch: Batch | null; i
   const shown = term ? students.filter((s) => `${nameOf(s)} ${s.userId || ""}`.toLowerCase().includes(term)) : students;
   const toggle = (id: string, on: boolean) => set("students", on ? [...form.students, id] : form.students.filter((s) => s !== id));
   // Why Create is greyed out, shown beside it.
-  const blocked = !batch && !form.courseId ? "Choose a course"
-    : !batch && isAdmin && !form.teacherId ? "Choose a teacher"
+  const blocked = (!batch || manages) && !form.courseId ? "Choose a course"
+    : manages && !form.teacherId ? "Choose a teacher"
     : !form.batchName.trim() ? "Enter a batch name"
     : !form.startDate ? "Pick a start date (a future date is fine for an upcoming batch)"
     : askEnd && !form.endDate ? "Pick an end date: this course has no duration"
@@ -95,12 +95,12 @@ function BatchDialog({ batch, isAdmin, open, onClose }: { batch: Batch | null; i
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{batch ? "Edit Batch" : "New Batch"}</DialogTitle>
-          <DialogDescription>{batch ? "Course and teacher stay as they are." : "A batch is a group of students taking one course with one teacher."}</DialogDescription>
+          <DialogDescription>{batch ? (manages ? "Lectures and attendance already recorded keep the teacher and course they had." : "Course and teacher stay as they are.") : "A batch is a group of students taking one course with one teacher."}</DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (ready) save.mutate(); }}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {!batch && <Picker label="Course" value={form.courseId} onChange={(v) => set("courseId", v)} options={(courses || []).map((c) => ({ value: c._id, label: c.title }))} testId="select-batch-course" />}
-            {!batch && isAdmin && <Picker label="Teacher" value={form.teacherId} onChange={(v) => set("teacherId", v)} options={peopleOptions(people?.teachers)} testId="select-batch-teacher" />}
+            {(!batch || manages) && <Picker label="Course" value={form.courseId} onChange={(v) => set("courseId", v)} options={(courses || []).map((c) => ({ value: c._id, label: c.title }))} testId="select-batch-course" />}
+            {manages && <Picker label="Teacher" value={form.teacherId} onChange={(v) => set("teacherId", v)} options={peopleOptions(people?.teachers)} testId="select-batch-teacher" />}
             <div className="space-y-1">
               <Label htmlFor="batch-name">Batch name</Label>
               <Input id="batch-name" required maxLength={120} value={form.batchName} onChange={(e) => set("batchName", e.target.value)} data-testid="input-batch-name" />
@@ -152,10 +152,10 @@ export default function BatchesPage() {
   const [archiving, setArchiving] = useState<Batch | null>(null);
 
   const role = user?.role || "";
-  const isAdmin = role === "org_admin";
-  // The server allows the same: admins any batch, teachers the ones they teach.
-  const canEdit = (b: Batch) => isAdmin || (role === "teacher" && idOf(b.teacherId) === user?._id);
-  const canCreate = isAdmin || role === "teacher";
+  // The server allows the same: whoever manages batches any batch, teachers the ones they teach.
+  const manages = canManageBatches(user);
+  const canEdit = (b: Batch) => manages || (role === "teacher" && idOf(b.teacherId) === user?._id);
+  const canCreate = manages || role === "teacher";
 
   const { data: batches = [], isLoading, error } = useQuery({ queryKey: ["/api/batches"], queryFn: () => api.get<Batch[]>("/api/batches") });
   const archive = useMutation({
@@ -170,7 +170,7 @@ export default function BatchesPage() {
       && (!term || `${b.batchName} ${b.courseId?.title || ""} ${nameOf(b.teacherId)}`.toLowerCase().includes(term)));
   }, [batches, search, status]);
 
-  const subtitle = isAdmin || role === "manager" ? "Every batch in your organization"
+  const subtitle = manages || role === "manager" ? "Every batch in your organization"
     : role === "teacher" ? "The batches you teach" : role === "student" ? "The batches you are in" : "Every batch, read only";
   const open = (b: Batch | null) => { setEditing(b); setDialogOpen(true); };
 
@@ -213,7 +213,7 @@ export default function BatchesPage() {
                 {canEdit(b) && (
                   <div className="flex justify-end gap-1">
                     <Button size="sm" variant="ghost" onClick={() => open(b)} data-testid={`button-edit-batch-${b._id}`}><Pencil className="w-3.5 h-3.5 mr-1" />Edit</Button>
-                    {isAdmin && (
+                    {manages && (
                       <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setArchiving(b)} data-testid={`button-archive-batch-${b._id}`}>
                         <Archive className="w-3.5 h-3.5 mr-1" />Archive
                       </Button>
@@ -225,7 +225,7 @@ export default function BatchesPage() {
           ))}
         </div>
       </ListState>
-      <BatchDialog batch={editing} isAdmin={isAdmin} open={dialogOpen} onClose={() => setDialogOpen(false)} />
+      <BatchDialog batch={editing} manages={manages} open={dialogOpen} onClose={() => setDialogOpen(false)} />
       <AlertDialog open={!!archiving} onOpenChange={(o) => { if (!o) setArchiving(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>

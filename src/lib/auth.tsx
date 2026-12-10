@@ -20,6 +20,7 @@ interface User {
   mainRole?: string;
   activeRole?: string;
   extraRoles?: string[];
+  crmScope?: "" | "all" | "assigned" | "own";
   organizationId?: any;
   isActive: boolean;
   mustChangePassword?: boolean;
@@ -147,6 +148,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = () => {
     // Records when this session ended; signing out locally never waits for it.
     const current = localStorage.getItem("token");
+    // Signed out on the phone app: this phone stops getting this person's alerts.
+    const push = (window as { __nfsPushToken?: { token: string } }).__nfsPushToken;
+    if (current && push?.token) {
+      apiFetch("/api/notifications/push-token", { method: "DELETE", headers: { Authorization: `Bearer ${current}`, "Content-Type": "application/json" }, body: JSON.stringify({ token: push.token }) }).catch(() => {});
+    }
     if (current && !localStorage.getItem("superadminToken")) {
       apiFetch("/api/auth/logout", { method: "POST", headers: { Authorization: `Bearer ${current}` } }).catch(() => {});
     }

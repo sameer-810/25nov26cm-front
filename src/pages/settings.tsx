@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import MemberCodeCard from "@/components/settings/MemberCodeCard";
+import SoundSettingsCard from "@/components/settings/SoundSettingsCard";
 import LeaveVisibilityCard from "@/components/settings/LeaveVisibilityCard";
 import DatabaseCard from "@/components/settings/DatabaseCard";
 import StorageCard from "@/components/settings/StorageCard";
@@ -1357,6 +1358,8 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
       )}
+
+      <SoundSettingsCard />
 
       {isOrgAdmin && <LeaveVisibilityCard />}
       {isOrgAdmin && <MemberCodeCard />}

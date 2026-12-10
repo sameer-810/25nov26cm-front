@@ -1,3 +1,4 @@
+import { ReminderPanel } from "@/components/notifications/ReminderPanel";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -225,6 +226,7 @@ export default function EnquiryDialog({ id, staff, canAssign, onClose }: Props) 
               )}
               {canAssign && <Button size="sm" variant="ghost" className="text-destructive" disabled={remove.isPending} onClick={() => remove.mutate()} data-testid="button-delete-enquiry">Delete</Button>}
             </div>
+            <ReminderPanel kind="lead" refId={enquiry._id} />
           </div>
         )}
       </DialogContent>
