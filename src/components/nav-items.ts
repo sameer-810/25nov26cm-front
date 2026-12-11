@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import {
   LayoutDashboard, Building2, Users, CalendarCheck, CalendarOff, Settings, Timer, MessageCircle, Files, Receipt,
-  ClipboardList, LifeBuoy, Bot, PhoneCall, UserPlus, Wallet, CalendarDays, TrendingUp, BarChart3, Layers, BookOpen, Share2, GraduationCap, Gift,
+  ClipboardList, LifeBuoy, Bot, PhoneCall, UserPlus, Wallet, CalendarDays, TrendingUp, BarChart3, Layers, BookOpen, Share2, GraduationCap, Gift, KeyRound,
 } from "lucide-react";
 import type { useAuth } from "@/lib/auth";
 import { canUseReimbursements, canSeeMembers, canSeeShared, canUseAcademy, canUseAcademyPage, canUseCrm, canUseDocuments, canReferFriend, canUseReferrals, canUseProgress, canUseStudentDirectory, canUseTickets, canUseTimeTracking, memberHasAttendance, permitted } from "@/academy/lib/academy";
@@ -78,6 +78,7 @@ export function navItemsFor(user: User): NavItem[] {
   if (canUseReimbursements(user)) items.push({ group: "Records", title: "Reimbursements", url: "/reimbursements", icon: Receipt });
   if (canUseTickets(user)) items.push({ group: "Communication", title: "Tickets", url: "/tickets", icon: LifeBuoy });
   if (user.role === "org_admin") items.push({ group: "Administration", title: "AI Assistant", url: "/assistant-admin", icon: Bot });
+  if (user.role === "org_admin") items.push({ group: "Administration", title: "Login Details", url: "/login-details", icon: KeyRound });
   if (permitted(user, "chat")) items.push({ group: "Communication", title: "Chat", url: "/chat", icon: MessageCircle });
   if (hasMcqAccess(user)) items.push({ group: "Academic", title: "MCQ", url: "/mcq", icon: ClipboardList });
   if (canUseCrm(user)) items.push({ group: "CRM", title: "Leads", url: "/enquiries", icon: PhoneCall });

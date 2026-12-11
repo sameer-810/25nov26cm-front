@@ -19,6 +19,7 @@ import LoginPage from "@/pages/login";
 import DashboardPage from "@/pages/dashboard";
 const OrganizationsPage = lazy(() => import("@/pages/organizations"));
 const MembersPage = lazy(() => import("@/pages/members"));
+const LoginDetailsPage = lazy(() => import("@/pages/login-details"));
 const AttendancePage = lazy(() => import("@/pages/attendance"));
 const LeavesPage = lazy(() => import("@/pages/leaves"));
 const SettingsPage = lazy(() => import("@/pages/settings"));
@@ -380,6 +381,9 @@ function AuthenticatedRouter() {
       )}
       {user?.role === "org_admin" && (
         <Route path="/roles-permissions" component={RolesPermissionsPage} />
+      )}
+      {user?.role === "org_admin" && (
+        <Route path="/login-details" component={LoginDetailsPage} />
       )}
       {user?.role === "org_admin" && (
         <Route path="/salary-setup" component={SalarySetupPage} />
