@@ -29,6 +29,9 @@ export const NAV_GROUPS = ["Main", "People", "Attendance", "CRM", "Academic", "C
 // MCQ and Tickets have sub-pages; every other item matches its exact path.
 export const isActivePath = (url: string, location: string) => (["/mcq", "/tickets"].includes(url) ? location.startsWith(url) : location === url);
 
+// Kept off the student sidebar; the pages and their data are unchanged.
+const HIDDEN_FOR_STUDENTS = new Set(["/leaves", "/lectures", "/batches", "/syllabus"]);
+
 // Everything a person may open, by role, organization type and permission. The sidebar and the
 // phone's bottom bar both read this list, so neither can show a page the other hides.
 export function navItemsFor(user: User): NavItem[] {
@@ -89,7 +92,7 @@ export function navItemsFor(user: User): NavItem[] {
   if (canUseAcademy(user, "lectures")) items.push({ group: "Academic", title: "Lectures", url: "/lectures", icon: CalendarDays });
   items.push(...academyPages(user));
   if (canUseProgress(user)) items.push({ group: "Academic", title: user.role === "student" ? "My Progress" : "Student Progress", url: "/progress", icon: TrendingUp });
-  return items;
+  return user.role === "student" ? items.filter((i) => !HIDDEN_FOR_STUDENTS.has(i.url)) : items;
 }
 
 // The bottom bar's shortcuts: the first three of these the person can open, after Dashboard.
