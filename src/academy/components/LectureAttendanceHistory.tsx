@@ -67,8 +67,10 @@ function Stat({ label, value, testId }: { label: string; value: number; testId: 
 }
 
 // Lecture Attendance History on a student's profile: daily and lecture attendance side by side.
-// Each lecture is its own row, so two lectures on one day are two rows.
-export default function LectureAttendanceHistory({ studentId }: { studentId: string }) {
+// Each lecture is its own row, so two lectures on one day are two rows. Without studentId: the
+// signed-in student's own (their dashboard).
+export default function LectureAttendanceHistory({ studentId }: { studentId?: string }) {
+  const url = studentId ? `/api/progress/students/${studentId}/lecture-attendance` : "/api/progress/me/lecture-attendance";
   const api = useMcqApi();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -79,8 +81,8 @@ export default function LectureAttendanceHistory({ studentId }: { studentId: str
   const params = new URLSearchParams({ page: String(page) });
   for (const [k, v] of Object.entries({ from, to, batchId, courseId, status })) if (v) params.set(k, v);
   const { data, isLoading, error } = useQuery({
-    queryKey: ["/api/progress", `/api/progress/students/${studentId}/lecture-attendance`, params.toString()],
-    queryFn: () => api.get<HistoryResponse>(`/api/progress/students/${studentId}/lecture-attendance?${params}`),
+    queryKey: ["/api/progress", url, params.toString()],
+    queryFn: () => api.get<HistoryResponse>(`${url}?${params}`),
     placeholderData: (previous) => previous,
   });
   const set = (fn: (v: string) => void) => (v: string) => { fn(v); setPage(1); };

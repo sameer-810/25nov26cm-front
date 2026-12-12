@@ -21,7 +21,7 @@ interface BatchRow {
   progress: number;
 }
 
-interface AcademyOverviewData {
+export interface AcademyOverviewData {
   activeBatches: number;
   upcomingBatches: number;
   studentsEnrolled: number;
@@ -33,13 +33,18 @@ interface AcademyOverviewData {
 
 const BATCHES_SHOWN = 8;
 
-// Batches, syllabus completion and make-ups at a glance, from GET /api/dashboard/academy.
-export function AcademyOverview() {
+// Batches, syllabus completion and make-ups at a glance, from GET /api/dashboard/academy, or the
+// teacher's own (given as data, from GET /api/dashboard/teaching).
+export function AcademyOverview({ data: given, title = "Academy" }: { data?: AcademyOverviewData; title?: string } = {}) {
   const api = useMcqApi();
-  const { data, isLoading, isError, refetch } = useQuery({
+  const query = useQuery({
     queryKey: ["/api/dashboard/academy"],
     queryFn: () => api.get<AcademyOverviewData>("/api/dashboard/academy"),
+    enabled: !given,
   });
+  const data = given ?? query.data;
+  const isLoading = !given && query.isLoading;
+  const { isError, refetch } = query;
 
   if (isLoading) {
     return (
@@ -51,14 +56,14 @@ export function AcademyOverview() {
       </div>
     );
   }
-  if (isError || !data) return <ErrorState what="the academy overview" onRetry={() => refetch()} />;
+  if ((!given && isError) || !data) return <ErrorState what="the academy overview" onRetry={() => refetch()} />;
 
   const shown = data.batches.slice(0, BATCHES_SHOWN);
 
   return (
     <section className="space-y-4" aria-labelledby="academy-overview-title" data-testid="section-academy-overview">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="academy-overview-title" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Academy</h2>
+        <h2 id="academy-overview-title" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
         <Button variant="ghost" size="sm" asChild><Link href="/progress">Student Progress</Link></Button>
       </div>
 
@@ -85,10 +90,10 @@ export function AcademyOverview() {
                 <li key={b._id}>
                   <div className="flex items-center justify-between gap-3 text-sm mb-1.5">
                     <div className="min-w-0">
-                      <p className="font-medium truncate">
+                      <div className="font-medium truncate">
                         {b.batchName}
                         {b.status === "upcoming" && <Badge variant="secondary" className="ml-2 text-[10px] align-middle">Upcoming</Badge>}
-                      </p>
+                      </div>
                       <p className="text-xs text-muted-foreground truncate">
                         {[b.course, b.teacher, `${b.students} students`].filter(Boolean).join(" · ")}
                       </p>
