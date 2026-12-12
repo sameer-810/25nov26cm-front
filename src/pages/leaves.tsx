@@ -37,7 +37,12 @@ const leaveTypeLabels = LEAVE_TYPE_LABELS;
 export default function LeavesPage() {
   const { token, user } = useAuth();
   const { toast } = useToast();
-  const isAdmin = ["org_admin", "teacher", "manager"].includes(user?.role || "");
+  // Leave Requests permissions (Roles & Responsibilities); the server checks each one again.
+  const has = (key: string) => user?.role === "org_admin" || user?.permissions?.[key] === true;
+  const canApprove = has("leavesApprove");
+  const canReject = has("leavesReject");
+  const canManage = has("leavesManage");
+  const isAdmin = canApprove || canReject || canManage || has("leavesViewAll");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     leaveType: "casual",
@@ -59,9 +64,8 @@ export default function LeavesPage() {
     },
   });
 
-  // Teachers review their assigned students' requests; admins and managers use
-  // the organization list. The query key stays shared so one invalidation works.
-  const orgLeavesPath = user?.role === "teacher" ? "/api/leaves/team" : "/api/leaves/org";
+  // The requests this person reviews: their team's, or everyone's with View All (decided by the server).
+  const orgLeavesPath = "/api/leaves/org";
   const { data: orgLeaves, isLoading: orgLoading } = useQuery({
     queryKey: ["/api/leaves/org"],
     queryFn: async () => {
@@ -75,7 +79,7 @@ export default function LeavesPage() {
   });
 
   const [year, setYear] = useState(() => new Date().getFullYear());
-  const canSummarize = ["org_admin", "manager"].includes(user?.role || "");
+  const canSummarize = ["org_admin", "manager"].includes(user?.role || "") || has("leavesViewAll");
 
   const createLeave = useMutation({
     mutationFn: async (data: typeof form) => {
@@ -105,16 +109,17 @@ export default function LeavesPage() {
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ status }),
       });
-      if (!res.ok) throw new Error("Failed to update");
+      if (!res.ok) throw new Error((await safeJson(res))?.message || "Failed to update");
       return res.json();
     },
     onSuccess: () => {
       refreshLeave();
       toast({ title: "Leave request updated" });
     },
+    onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
   });
 
-  // Admins only: correct or remove anyone's leave request.
+  // Manage Leave Requests: correct, revoke or remove the requests this person reviews.
   const isOrgAdmin = user?.role === "org_admin";
   const [editing, setEditing] = useState<any>(null);
   const deleteLeave = useMutation({
@@ -141,7 +146,8 @@ export default function LeavesPage() {
     onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
   });
   const today = new Date().toISOString().slice(0, 10);
-  const canCancel = (leave: any, showActions: boolean) => leave.status === "pending" || (leave.status === "approved" && (isOrgAdmin && showActions ? true : leave.startDate > today));
+  const canCancel = (leave: any, showActions: boolean) => leave.status === "pending" || (leave.status === "approved" && (canManage && showActions ? true : leave.startDate > today));
+  const isMine = (leave: any) => String(leave.userId?._id || leave.userId) === String(user?._id);
 
   const renderLeaveCard = (leave: any, showActions: boolean) => {
     const ss = statusStyles[leave.status] || statusStyles.pending;
@@ -161,9 +167,9 @@ export default function LeavesPage() {
           <span className={`text-xs px-2 py-1 rounded-md shrink-0 ${ss.className}`}>{ss.label}</span>
         </div>
         <p className="text-sm text-muted-foreground">{leave.reason}</p>
-        {showActions && leave.status === "pending" && (
+        {showActions && leave.status === "pending" && !isMine(leave) && (canApprove || canReject) && (
           <div className="flex gap-2 pt-1">
-            <Button
+            {canApprove && <Button
               size="sm"
               variant="secondary"
               className="text-chart-2"
@@ -171,8 +177,8 @@ export default function LeavesPage() {
               data-testid={`button-approve-leave-${leave._id}`}
             >
               <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Approve
-            </Button>
-            <Button
+            </Button>}
+            {canReject && <Button
               size="sm"
               variant="secondary"
               className="text-destructive"
@@ -180,10 +186,10 @@ export default function LeavesPage() {
               data-testid={`button-reject-leave-${leave._id}`}
             >
               <XCircle className="w-3.5 h-3.5 mr-1" /> Reject
-            </Button>
+            </Button>}
           </div>
         )}
-        {(!showActions || isOrgAdmin) && canCancel(leave, showActions) && (
+        {(showActions ? canManage && !isMine(leave) : has("leavesCancelOwn")) && canCancel(leave, showActions) && (
           <div className="flex justify-end">
             <ConfirmDeleteButton
               title={showActions ? "Revoke this leave?" : "Cancel this leave request?"}
@@ -195,18 +201,25 @@ export default function LeavesPage() {
             />
           </div>
         )}
-        {showActions && isOrgAdmin && (
+        {!showActions && leave.status === "pending" && has("leavesEditOwn") && !canManage && (
+          <div className="flex justify-end">
+            <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setEditing(leave)} data-testid={`button-edit-own-leave-${leave._id}`}>
+              <Pencil className="w-3.5 h-3.5 mr-1" />Edit
+            </Button>
+          </div>
+        )}
+        {((showActions && canManage) || (!showActions && canManage && leave.status === "pending")) && (
           <div className="flex gap-1 justify-end">
             <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setEditing(leave)} data-testid={`button-edit-leave-${leave._id}`}>
               <Pencil className="w-3.5 h-3.5 mr-1" />Edit
             </Button>
-            <ConfirmDeleteButton
+            {showActions && <ConfirmDeleteButton
               title="Delete this leave request?"
               description="It is removed for good, whatever its status. The audit log keeps a note of it."
               onConfirm={() => deleteLeave.mutate(leave._id)}
               disabled={deleteLeave.isPending}
               testId={`button-delete-leave-${leave._id}`}
-            />
+            />}
           </div>
         )}
       </div>
@@ -220,7 +233,7 @@ export default function LeavesPage() {
           <h1 className="page-title" data-testid="text-leaves-title">Leave Requests</h1>
           <p className="text-muted-foreground">Manage leave requests and balances</p>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
+        {has("leavesCreate") && <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button data-testid="button-request-leave">
               <Plus className="w-4 h-4 mr-2" />
@@ -283,7 +296,7 @@ export default function LeavesPage() {
               </Button>
             </form>
           </DialogContent>
-        </Dialog>
+        </Dialog>}
       </div>
 
       <LeaveBalanceCards year={year} />

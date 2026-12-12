@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -10,6 +10,7 @@ export interface CatalogItem {
   key: string;
   label: string;
   hint: string;
+  section?: string | null;
   module: string | null;
   isModule: boolean;
   requires: string | null;
@@ -143,8 +144,12 @@ export function PermissionBuilder({ catalog, value, onChange, disabled }: Props)
               </div>
               {expanded && (
                 <div id={`builder-features-${m.key}`} className="grid grid-cols-1 sm:grid-cols-2 gap-2 border-t p-2">
-                  {features.map((f) => (
-                    <div key={f.key} className="flex items-start justify-between gap-3 rounded-md border p-2">
+                  {features.map((f, i) => (
+                    <Fragment key={f.key}>
+                    {f.section && f.section !== features[i - 1]?.section && (
+                      <h4 className="sm:col-span-2 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground" data-testid={`builder-section-${f.section.replace(/\s+/g, "-").toLowerCase()}`}>{f.section}</h4>
+                    )}
+                    <div className="flex items-start justify-between gap-3 rounded-md border p-2">
                       <label htmlFor={`perm-${f.key}`} className="text-sm min-w-0">
                         <span className="font-medium">{f.label}</span>
                         <span className="block text-xs text-muted-foreground">{f.hint}</span>
@@ -152,6 +157,7 @@ export function PermissionBuilder({ catalog, value, onChange, disabled }: Props)
                       </label>
                       <Switch id={`perm-${f.key}`} checked={selected.has(f.key)} disabled={disabled} onCheckedChange={(on) => toggleFeature(f.key, on)} aria-label={f.label} data-testid={`switch-perm-${f.key}`} />
                     </div>
+                    </Fragment>
                   ))}
                 </div>
               )}

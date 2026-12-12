@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -6,6 +7,7 @@ export interface AccessItem {
   key: string;
   label: string;
   hint: string;
+  section?: string | null;
   module?: string;
   requires?: string;
   isModule: boolean;
@@ -82,10 +84,14 @@ export default function AccessSwitches({ items, value, onChange, disabled, onRes
             </div>
             {children.length > 0 && !unavailable && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2">
-                {children.map((c) => {
+                {children.map((c, i) => {
                   const blocked = !live(c);
                   return (
-                    <div key={c.key} className={`flex items-start justify-between gap-3 rounded-md border p-2 ${blocked ? "opacity-50" : ""}`}>
+                    <Fragment key={c.key}>
+                    {c.section && c.section !== children[i - 1]?.section && (
+                      <h4 className="sm:col-span-2 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{c.section}</h4>
+                    )}
+                    <div className={`flex items-start justify-between gap-3 rounded-md border p-2 ${blocked ? "opacity-50" : ""}`}>
                       <label htmlFor={`access-${c.key}`} className="text-sm min-w-0">
                         <span className="font-medium">{c.label}</span>
                         <SourceBadge item={c} on={on.has(c.key)} />
@@ -93,6 +99,7 @@ export default function AccessSwitches({ items, value, onChange, disabled, onRes
                       </label>
                       <Switch id={`access-${c.key}`} checked={on.has(c.key) && !blocked} disabled={disabled || blocked} onCheckedChange={(next) => set(c.key, next)} aria-label={c.label} data-testid={`switch-access-${c.key}`} />
                     </div>
+                    </Fragment>
                   );
                 })}
               </div>

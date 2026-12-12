@@ -11,7 +11,7 @@ export interface Claim {
   expenseDate?: string; createdAt: string; requesterName?: string; userId?: Person; approvers?: Person[]; assignedTo?: Person;
   files?: Attachment[]; invoice?: string; decision?: Decision; rejectionReason?: string;
 }
-export interface ClaimDetail extends Claim { activity: Activity[]; canPay: boolean; canReject: boolean; canChangeApprovers: boolean }
+export interface ClaimDetail extends Claim { activity: Activity[]; canPay: boolean; canReject: boolean; canChangeApprovers: boolean; canEdit?: boolean; canCancel?: boolean }
 export interface Bucket { count: number; amount: number }
 export interface Totals extends Bucket { pending: Bucket; paid: Bucket; rejected: Bucket; approved: Bucket }
 export interface ClaimList {
@@ -24,6 +24,7 @@ export const statusOf = (status: string) => (OPEN.includes(status) ? "pending" :
 export const STATUS_TONE: Record<string, string> = {
   pending: "bg-chart-4/10 text-chart-4", paid: "bg-chart-2/10 text-chart-2",
   approved: "bg-chart-1/10 text-chart-1", rejected: "bg-destructive/10 text-destructive",
+  cancelled: "bg-muted text-muted-foreground",
 };
 
 export const money = (n: number) => `₹${n.toLocaleString("en-IN")}`;

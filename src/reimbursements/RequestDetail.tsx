@@ -12,8 +12,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Paperclip } from "lucide-react";
 import { ListState, StatusBadge } from "@/academy/components/common";
+import ConfirmDeleteButton from "@/components/ConfirmDeleteButton";
 import { ApproverPickers } from "./ApproverPickers";
-import { KEY, STATUS_TONE, approverNames, dateTime, day, money, nameOf, statusOf, type ClaimDetail } from "./lib";
+import { CATEGORIES, KEY, STATUS_TONE, approverNames, dateTime, day, money, nameOf, statusOf, type ClaimDetail } from "./lib";
 
 const Field = ({ label, value }: { label: string; value?: string }) => (value ? (
   <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className="break-words">{value}</dd></div>
@@ -28,7 +29,8 @@ export function RequestDetail({ id, onClose }: { id: string; onClose: () => void
   const api = useMcqApi();
   const { token, user } = useAuth();
   const { toast } = useToast();
-  const [mode, setMode] = useState<"" | "pay" | "reject" | "approvers">("");
+  const [mode, setMode] = useState<"" | "pay" | "reject" | "approvers" | "edit">("");
+  const [edit, setEdit] = useState({ title: "", category: "", amount: "", expenseDate: "", description: "" });
   const [pay, setPay] = useState({ paidBy: "", paidAt: "", reference: "", remarks: "" });
   const [reason, setReason] = useState("");
   const [approvers, setApprovers] = useState<[string, string]>(["", ""]);
@@ -37,14 +39,23 @@ export function RequestDetail({ id, onClose }: { id: string; onClose: () => void
   const act = useMutation({
     mutationFn: () => (mode === "pay" ? api.post(`${KEY}/${id}/pay`, { ...pay, paidAt: new Date(pay.paidAt).toISOString() })
       : mode === "reject" ? api.post(`${KEY}/${id}/reject`, { reason })
+      : mode === "edit" ? api.put(`${KEY}/${id}`, { ...edit, amount: Number(edit.amount) })
       : api.put(`${KEY}/${id}/approvers`, { approvers: approvers.filter(Boolean) })),
-    onSuccess: () => { toast({ title: mode === "pay" ? "Marked as paid" : mode === "reject" ? "Request rejected" : "Approvers changed" }); setMode(""); },
+    onSuccess: () => { toast({ title: mode === "pay" ? "Marked as paid" : mode === "reject" ? "Request rejected" : mode === "edit" ? "Request updated" : "Approvers changed" }); setMode(""); },
     onError: (err: Error) => toast({ title: "Not saved", description: err.message, variant: "destructive" }),
     // Also after a refusal: someone else may have settled it meanwhile.
     onSettled: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
   });
 
-  const open = (next: "pay" | "reject" | "approvers") => {
+  const cancel = useMutation({
+    mutationFn: () => api.post(`${KEY}/${id}/cancel`, {}),
+    onSuccess: () => toast({ title: "Request cancelled" }),
+    onError: (err: Error) => toast({ title: "Not cancelled", description: err.message, variant: "destructive" }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+  });
+
+  const open = (next: "pay" | "reject" | "approvers" | "edit") => {
+    if (next === "edit" && claim) setEdit({ title: claim.title || "", category: claim.type, amount: String(claim.amount), expenseDate: (claim.expenseDate || "").slice(0, 10), description: claim.description });
     if (next === "pay") setPay({ paidBy: [user?.firstName, user?.lastName].filter(Boolean).join(" "), paidAt: nowLocal(), reference: "", remarks: "" });
     if (next === "approvers") setApprovers([claim?.approvers?.[0]?._id || "", claim?.approvers?.[1]?._id || ""]);
     if (next === "reject") setReason("");
@@ -52,7 +63,8 @@ export function RequestDetail({ id, onClose }: { id: string; onClose: () => void
   };
   const download = (path: string, name: string) => downloadAuthorized(path, token, name)
     .catch((err: Error) => toast({ title: "Could not download", description: err.message, variant: "destructive" }));
-  const blocked = mode === "pay" ? !pay.paidAt : mode === "reject" ? !reason.trim() : !approvers[0];
+  const blocked = mode === "pay" ? !pay.paidAt : mode === "reject" ? !reason.trim()
+    : mode === "edit" ? !edit.title.trim() || !edit.category || !(Number(edit.amount) > 0) || !edit.expenseDate || !edit.description.trim() : !approvers[0];
   const d = claim?.decision;
 
   return (
@@ -107,8 +119,13 @@ export function RequestDetail({ id, onClose }: { id: string; onClose: () => void
                 </div>
               )}
 
-              {!mode && (claim.canPay || claim.canReject || claim.canChangeApprovers) && (
-                <div className="flex flex-wrap gap-2 justify-end">
+              {!mode && (claim.canPay || claim.canReject || claim.canChangeApprovers || claim.canEdit || claim.canCancel) && (
+                <div className="flex flex-wrap gap-2 justify-end items-center">
+                  {claim.canCancel && (
+                    <ConfirmDeleteButton title="Cancel this request?" description="It stays in the history as cancelled and can no longer be paid."
+                      label="Cancel request" onConfirm={() => cancel.mutate()} disabled={cancel.isPending} testId="button-cancel-request" />
+                  )}
+                  {claim.canEdit && <Button variant="outline" onClick={() => open("edit")} data-testid="button-edit-request">Edit</Button>}
                   {claim.canChangeApprovers && <Button variant="ghost" onClick={() => open("approvers")} data-testid="button-change-approvers">Change approvers</Button>}
                   {claim.canReject && <Button variant="outline" className="text-destructive" onClick={() => open("reject")} data-testid="button-reject">Reject</Button>}
                   {claim.canPay && <Button onClick={() => open("pay")} data-testid="button-mark-paid">Mark as Paid</Button>}
@@ -127,12 +144,26 @@ export function RequestDetail({ id, onClose }: { id: string; onClose: () => void
                   {mode === "reject" && (
                     <div className="space-y-1"><Label htmlFor="rb-reason">Reason for rejection (required)</Label><Textarea id="rb-reason" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="input-reject-reason" /></div>
                   )}
+                  {mode === "edit" && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1 sm:col-span-2"><Label htmlFor="rb-edit-title">Title</Label><Input id="rb-edit-title" maxLength={150} value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} data-testid="input-edit-title" /></div>
+                      <div className="space-y-1">
+                        <Label htmlFor="rb-edit-category">Category</Label>
+                        <select id="rb-edit-category" className="h-9 w-full rounded-md border bg-background px-2 text-sm capitalize" value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })}>
+                          {[...new Set([...CATEGORIES, edit.category])].filter(Boolean).map((c) => <option key={c} value={c}>{c}</option>)}
+                        </select>
+                      </div>
+                      <div className="space-y-1"><Label htmlFor="rb-edit-amount">Amount (₹)</Label><Input id="rb-edit-amount" inputMode="decimal" value={edit.amount} onChange={(e) => setEdit({ ...edit, amount: e.target.value })} data-testid="input-edit-amount" /></div>
+                      <div className="space-y-1"><Label htmlFor="rb-edit-date">Expense date</Label><Input id="rb-edit-date" type="date" value={edit.expenseDate} onChange={(e) => setEdit({ ...edit, expenseDate: e.target.value })} /></div>
+                      <div className="space-y-1 sm:col-span-2"><Label htmlFor="rb-edit-description">Description</Label><Textarea id="rb-edit-description" rows={3} maxLength={2000} value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></div>
+                    </div>
+                  )}
                   {mode === "approvers" && <ApproverPickers enabled value={approvers} onChange={setApprovers} exclude={claim.userId?._id} />}
-                  {mode !== "approvers" && <p className="text-xs text-muted-foreground">This decision is final and can't be changed afterwards.</p>}
+                  {(mode === "pay" || mode === "reject") && <p className="text-xs text-muted-foreground">This decision is final and can't be changed afterwards.</p>}
                   <div className="flex justify-end gap-2">
                     <Button type="button" variant="outline" onClick={() => setMode("")}>Cancel</Button>
                     <Button type="submit" variant={mode === "reject" ? "destructive" : "default"} disabled={blocked || act.isPending} data-testid="button-confirm-decision">
-                      {mode === "pay" ? "Confirm payment" : mode === "reject" ? "Confirm rejection" : "Save approvers"}
+                      {mode === "pay" ? "Confirm payment" : mode === "reject" ? "Confirm rejection" : mode === "edit" ? "Save changes" : "Save approvers"}
                     </Button>
                   </div>
                 </form>
