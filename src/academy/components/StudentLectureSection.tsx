@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMcqApi } from "@/mcq/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LectureHistoryCard, RecoveryHistoryCard, TopicStatusList } from "@/academy/components/LectureHistory";
+import { RecoveryHistoryCard, TopicStatusList } from "@/academy/components/LectureHistory";
+import LectureAttendanceHistory from "@/academy/components/LectureAttendanceHistory";
 import type { StudentProgress } from "@/academy/lib/progress";
 
 // Lecture History & Learning Progress on a student's details page, from the same Student Progress
@@ -15,11 +16,11 @@ export default function StudentLectureSection({ studentId }: { studentId: string
   return (
     <section className="space-y-4" data-testid="section-lecture-history">
       <h2 className="text-lg font-semibold">Lecture History & Learning Progress</h2>
+      <LectureAttendanceHistory studentId={studentId} />
       {isLoading && <Skeleton className="h-40 w-full" />}
       {error && <p className="text-sm text-muted-foreground">{(error as Error).message}</p>}
       {data && (
         <>
-          <LectureHistoryCard attendance={data.attendance} />
           <TopicStatusList topics={data.topics} notStarted={data.courses.reduce((sum, c) => sum + c.notYetTaught, 0)} />
           <RecoveryHistoryCard attendance={data.attendance} />
         </>
