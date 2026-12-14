@@ -15,6 +15,7 @@ import { useMcqApi } from "@/mcq/lib/api";
 import { ADMISSION_STATUSES, nameOf, toOptions, type AdmissionList, type Batch, type Course, type EnrolResult, type Enquiry } from "@/academy/lib/academy";
 import { ListState, Pager, Picker, StatusBadge } from "@/academy/components/common";
 
+const NO_BATCH = "none";
 const EMPTY = { enquiryId: "", firstName: "", lastName: "", email: "", phone: "", parentPhone: "", education: "", courseId: "", batchId: "", notes: "" };
 type Field = keyof typeof EMPTY;
 
@@ -155,13 +156,13 @@ export default function AdmissionsPage() {
                 </div>
               ))}
               <Picker label="Course" value={form.courseId} onChange={(v) => setForm((f) => ({ ...f, courseId: v, batchId: "" }))} options={(courses || []).map((c) => ({ value: c._id, label: c.title }))} testId="select-admission-course" />
-              <Picker label="Batch" value={form.batchId} onChange={(v) => set("batchId", v)} options={courseBatches.map((b) => ({ value: b._id, label: b.batchName }))} placeholder={form.courseId ? "Choose" : "Choose a course first"} testId="select-admission-batch" />
+              <Picker label="Batch (optional)" value={form.courseId ? form.batchId || NO_BATCH : ""} onChange={(v) => set("batchId", v === NO_BATCH ? "" : v)} options={[{ value: NO_BATCH, label: "No batch yet (assign later)" }, ...courseBatches.map((b) => ({ value: b._id, label: b.batchName }))]} placeholder="Choose a course first" testId="select-admission-batch" />
             </div>
             <div className="space-y-1">
               <Label htmlFor="admission-notes">Notes</Label>
               <Textarea id="admission-notes" rows={2} maxLength={2000} value={form.notes} onChange={(e) => set("notes", e.target.value)} />
             </div>
-            <Button type="submit" className="w-full" disabled={create.isPending || !form.batchId} data-testid="button-submit-application">
+            <Button type="submit" className="w-full" disabled={create.isPending || !form.courseId} data-testid="button-submit-application">
               {create.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}Add Application
             </Button>
           </form>

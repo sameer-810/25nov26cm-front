@@ -15,8 +15,11 @@ import { ListState, Pager, Picker } from "@/academy/components/common";
 
 interface DirectoryStudent {
   _id: string; firstName: string; lastName: string; username: string; userId?: string; isActive: boolean; course?: string;
+  courses: { _id: string; title: string }[];
   teacher: { _id: string; name: string } | null; batches: { _id: string; batchName: string }[];
 }
+// The courses the course filter finds the student under, else the course typed on their record.
+const courseLabel = (s: DirectoryStudent) => s.courses.map((c) => c.title).join(", ") || s.course || "";
 interface Directory { students: DirectoryStudent[]; total: number; page: number; pages: number; canAssign: boolean; canEdit: boolean }
 interface Options { batches: { _id: string; batchName: string; course: string }[]; courses: { _id: string; title: string }[]; teachers: { _id: string; name: string }[] }
 interface HistoryEntry { _id: string; kind: "batch_added" | "batch_removed" | "teacher_set" | "teacher_cleared"; createdAt: string; batch: string; teacher: string; previousTeacher: string; by: string }
@@ -174,7 +177,7 @@ export default function StudentsPage() {
                     {data?.canAssign && <td className="p-3"><Checkbox aria-label={`Select ${fullName(s)}`} checked={selected.has(s._id)} onCheckedChange={() => toggle(s._id)} /></td>}
                     <td className="p-3">
                       <Link href={`/members/${s._id}`} className="font-medium hover:underline">{fullName(s)}</Link>
-                      <p className="text-xs text-muted-foreground">@{s.username}{s.userId ? ` · ${s.userId}` : ""}{s.course ? ` · ${s.course}` : ""}</p>
+                      <p className="text-xs text-muted-foreground">@{s.username}{s.userId ? ` · ${s.userId}` : ""}{courseLabel(s) ? ` · ${courseLabel(s)}` : ""}</p>
                     </td>
                     <td className="p-3">{s.batches.length ? s.batches.map((b) => b.batchName).join(", ") : <span className="text-muted-foreground">None</span>}</td>
                     <td className="p-3">{s.teacher?.name || <span className="text-muted-foreground">None</span>}</td>
