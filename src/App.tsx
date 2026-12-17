@@ -58,7 +58,7 @@ const academyPageRoutes = (user: Parameters<typeof canUseAcademyPage>[0]) => [
     <Route key="syllabus" path="/syllabus"><Suspense fallback={<McqFallback />}><SyllabusPage /></Suspense></Route>
   ),
   canUseStudentDirectory(user) && (
-    <Route key="students" path="/students"><Suspense fallback={<McqFallback />}><StudentsPage /></Suspense></Route>
+    <Route key="students" path="/students"><Suspense fallback={<McqFallback />}>{canSeeMembers(user) ? <MembersPage view="students" /> : <StudentsPage />}</Suspense></Route>
   ),
 ];
 const ProgressPage = lazy(() => import("@/academy/pages/ProgressPage"));
@@ -286,7 +286,7 @@ function AuthenticatedRouter() {
             <Suspense fallback={<McqFallback />}><McqRouter /></Suspense>
           </Route>
         )}
-        {canSeeMembers(user) && <Route path="/members" component={MembersPage} />}
+        {canSeeMembers(user) && <Route path="/members"><MembersPage /></Route>}
         {academyPageRoutes(user)}
         {canUseCrm(user) && (
           <Route path="/enquiries">
@@ -336,7 +336,7 @@ function AuthenticatedRouter() {
         <Route path="/organizations" component={OrganizationsPage} />
       )}
       {canSeeMembers(user) && (
-        <Route path="/members" component={MembersPage} />
+        <Route path="/members"><MembersPage /></Route>
       )}
       {(user?.role === "org_admin" || user?.permissions?.performanceReports === true) && (
         <Route path="/reports">

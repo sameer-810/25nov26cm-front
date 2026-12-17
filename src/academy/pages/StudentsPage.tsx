@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/lib/auth";
+import { canUseAcademy } from "@/academy/lib/academy";
 import { useMcqApi } from "@/mcq/lib/api";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { GraduationCap, History, Search, UserPlus } from "lucide-react";
+import { GraduationCap, History, Plus, Search, UserPlus } from "lucide-react";
 import { ListState, Pager, Picker } from "@/academy/components/common";
 
 interface DirectoryStudent {
@@ -107,8 +109,11 @@ function HistoryDialog({ student, onClose }: { student: DirectoryStudent; onClos
 
 // Every student this person may see (the server decides: admins and "All Students" everyone, teachers
 // their own), with search, filters, profiles, batch and teacher assignment, and assignment history.
-export default function StudentsPage() {
+// Students join through Admission only. Inside Members | Students, `rowActions` adds each student's
+// account actions (edit, password, status), which belong to the Members page.
+export default function StudentsPage({ rowActions }: { rowActions?: (studentId: string) => ReactNode }) {
   const api = useMcqApi();
+  const { user } = useAuth();
   const [q, setQ] = useState("");
   const [courseId, setCourseId] = useState("");
   const [batchId, setBatchId] = useState("");
@@ -129,17 +134,24 @@ export default function StudentsPage() {
   const allOnPage = students.length > 0 && students.every((s) => selected.has(s._id));
 
   return (
-    <div className="p-4 sm:p-6 space-y-6">
+    <div className={rowActions ? "space-y-6" : "p-4 sm:p-6 space-y-6"}>
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
           <h1 className="page-title">Students</h1>
           <p className="text-muted-foreground text-sm mt-1">{data?.total ?? 0} students</p>
         </div>
-        {data?.canAssign && (
-          <Button disabled={!selected.size} onClick={() => setAssigning([...selected])} data-testid="button-assign-selected">
-            <UserPlus className="w-4 h-4 mr-2" />Assign {selected.size || ""} selected
-          </Button>
-        )}
+        <div className="flex gap-2 flex-wrap">
+          {data?.canAssign && (
+            <Button variant="outline" disabled={!selected.size} onClick={() => setAssigning([...selected])} data-testid="button-assign-selected">
+              <UserPlus className="w-4 h-4 mr-2" />Assign {selected.size || ""} selected
+            </Button>
+          )}
+          {canUseAcademy(user, "admissions") && (
+            <Button asChild data-testid="button-student-admission">
+              <Link href="/admissions?new=1"><Plus className="w-4 h-4 mr-2" />Admission</Link>
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -186,6 +198,7 @@ export default function StudentsPage() {
                       <div className="flex justify-end gap-1">
                         <Button size="sm" variant="ghost" onClick={() => setHistory(s)} aria-label={`Assignment history of ${fullName(s)}`}><History className="w-4 h-4" /></Button>
                         {data?.canAssign && <Button size="sm" variant="outline" onClick={() => setAssigning([s._id])}>Assign</Button>}
+                        {rowActions?.(s._id)}
                       </div>
                     </td>
                   </tr>

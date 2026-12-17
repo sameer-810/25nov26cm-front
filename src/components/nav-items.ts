@@ -20,14 +20,16 @@ type User = NonNullable<ReturnType<typeof useAuth>["user"]>;
 const academyPages = (user: User): NavItem[] => [
   ...(canUseAcademyPage(user, "batches") ? [{ group: "Academic", title: "Batches", url: "/batches", icon: Layers }] : []),
   ...(canUseAcademyPage(user, "syllabus") ? [{ group: "Academic", title: "Syllabus", url: "/syllabus", icon: BookOpen }] : []),
-  ...(canUseStudentDirectory(user) ? [{ group: "Academic", title: "Students", url: "/students", icon: GraduationCap }] : []),
+  // With Members too, Students is a tab of the Members page and needs no entry of its own.
+  ...(canUseStudentDirectory(user) && !canSeeMembers(user) ? [{ group: "Academic", title: "Students", url: "/students", icon: GraduationCap }] : []),
 ];
 
 // Display order of the sidebar sections.
 export const NAV_GROUPS = ["Main", "People", "Attendance", "CRM", "Academic", "Communication", "Records", "Platform", "Administration"];
 
 // MCQ and Tickets have sub-pages; every other item matches its exact path.
-export const isActivePath = (url: string, location: string) => (["/mcq", "/tickets"].includes(url) ? location.startsWith(url) : location === url);
+export const isActivePath = (url: string, location: string) =>
+  (["/mcq", "/tickets"].includes(url) ? location.startsWith(url) : location === url || (url === "/members" && location === "/students"));
 
 // Kept off the student sidebar; the pages and their data are unchanged.
 const HIDDEN_FOR_STUDENTS = new Set(["/leaves", "/lectures", "/batches", "/syllabus"]);

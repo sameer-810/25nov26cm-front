@@ -25,6 +25,9 @@ import { MemberRolesField, type AssignableRole } from "@/components/members/Memb
 import { ExtraRolesField } from "@/components/members/ExtraRolesField";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import ImportMembersDialog from "@/components/members/ImportMembersDialog";
+import { ShiftFields, EMPTY_SHIFT, shiftOf, type MemberShift } from "@/components/members/ShiftFields";
+import { PeopleTabs } from "@/components/members/PeopleTabs";
+import StudentsPage from "@/academy/pages/StudentsPage";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Link } from "wouter";
 
@@ -47,7 +50,9 @@ const roleBadgeColors: Record<string, string> = {
 };
 
 
-export default function MembersPage() {
+// Members | Students. The Members tab lists staff; students are on the Students tab (they join through
+// Admission), where each row keeps the account actions defined here.
+export default function MembersPage({ view = "members" }: { view?: "members" | "students" }) {
   const { token, user } = useAuth();
   const { toast } = useToast();
   const [createOpen, setCreateOpen] = useState(false);
@@ -79,6 +84,7 @@ export default function MembersPage() {
     assignedSchedules: [] as string[],
     access: [] as string[],
     roleIds: [] as string[],
+    shift: EMPTY_SHIFT as MemberShift,
   });
   // Switches are sent only once the admin changes them; until then the roles decide.
   const [accessTouched, setAccessTouched] = useState(false);
@@ -90,6 +96,7 @@ export default function MembersPage() {
     roleIds: [] as string[],
     extraRoles: [] as string[],
     crmScope: "",
+    shift: EMPTY_SHIFT as MemberShift,
   });
 
   const { data: members, isLoading, isError: membersError, refetch: refetchMembers } = useQuery({
@@ -193,7 +200,7 @@ export default function MembersPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/policy"] });
       setCreateOpen(false);
       setAccessTouched(false);
-      setForm({ firstName: "", lastName: "", email: "", emailDomain: "", phone: "", education: "", username: "", biometricId: "", role: addableRoles[0]?.value || "system-employee", studentWhatsapp: "", parentWhatsapp: "", assignedSchedules: [], access: catalog?.defaults || [], roleIds: [] });
+      setForm({ firstName: "", lastName: "", email: "", emailDomain: "", phone: "", education: "", username: "", biometricId: "", role: addableRoles[0]?.value || "system-employee", studentWhatsapp: "", parentWhatsapp: "", assignedSchedules: [], access: catalog?.defaults || [], roleIds: [], shift: EMPTY_SHIFT });
       setTempPwdState({ open: true, password: data.tempPassword, username: data.user?.username || "" });
     },
     onError: (err: Error) => {
@@ -356,6 +363,7 @@ export default function MembersPage() {
       studentWhatsapp: member.studentWhatsapp || "",
       parentWhatsapp: member.parentWhatsapp || "",
       assignedSchedules: memberSchedules,
+      shift: shiftOf(member.shift),
     });
     setShowEditPassword(false);
     setEditOpen(true);
@@ -390,7 +398,7 @@ export default function MembersPage() {
       .toLowerCase()
       .includes(search.toLowerCase());
     const matchRole = filterRole === "all" || m.role === filterRole;
-    return matchSearch && matchRole;
+    return m.role !== "student" && matchSearch && matchRole;
   });
 
   const getRoleName = (roleValue: string) => {
@@ -596,10 +604,20 @@ export default function MembersPage() {
     </>),
   });
   const isMobile = useIsMobile();
+  // Students-tab rows: the same status switch and Edit / Reset Password / Delete as a member row.
+  const byId = new Map<string, any>((members || []).map((m: any) => [m._id, m]));
+  const studentRowActions = (id: string) => {
+    const m = byId.get(id);
+    if (!m) return null;
+    const cells = memberCells(m);
+    return <div className="flex items-center gap-2">{cells.status}{cells.actions}</div>;
+  };
   const showTeacher = ["superadmin", "org_admin"].includes(user?.role || "") && orgType === "academy";
 
   return (
     <div className="p-6 space-y-6">
+      <PeopleTabs current={view} />
+      {view === "students" ? <StudentsPage rowActions={studentRowActions} /> : (<>
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="page-title" data-testid="text-members-title">Members</h1>
@@ -715,6 +733,8 @@ export default function MembersPage() {
                 </div>
               )}
 
+              <ShiftFields idPrefix="create" value={form.shift} onChange={(shift) => setForm({ ...form, shift })} />
+
               <div>
                 <Label htmlFor="input-member-education">Current Education{getRoleName(form.role) === "student" ? <span className="text-destructive"> *</span> : <span className="text-muted-foreground text-xs"> (optional)</span>}</Label>
                 <Input id="input-member-education" data-testid="input-member-education" value={form.education} onChange={(e) => setForm({ ...form, education: e.target.value })} placeholder="e.g. BSc Computer Science" required={getRoleName(form.role) === "student"} aria-required={getRoleName(form.role) === "student"} />
@@ -791,7 +811,7 @@ export default function MembersPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Roles</SelectItem>
-            {availableRoles.map((r) => (
+            {addableRoles.map((r) => (
               <SelectItem key={r.value} value={r.roleName}>{r.label}</SelectItem>
             ))}
           </SelectContent>
@@ -874,6 +894,8 @@ export default function MembersPage() {
         </Card>
       )}
 
+      </>)}
+
       <Dialog open={tempPwdState.open} onOpenChange={(o) => { if (!o) { setTempPwdState({ open: false, password: "", username: "" }); setCopiedTemp(false); } }}>
         <DialogContent>
           <DialogHeader>
@@ -944,6 +966,8 @@ export default function MembersPage() {
             if (selectedMember) {
               const data: any = { ...editForm };
               if (!data.password) delete data.password;
+              // A shift is for staff; Edit Students covers a student's details only.
+              if (getRoleName(editForm.role) === "student") delete data.shift;
               // Only an admin links an employee to their manager.
               if (user?.role !== "org_admin" || getRoleName(editForm.role) !== "employee") delete data.managerId;
               if (data.role && data.role.startsWith("system-")) {
@@ -998,6 +1022,8 @@ export default function MembersPage() {
                 </div>
               </div>
             )}
+
+            {getRoleName(editForm.role) !== "student" && <ShiftFields idPrefix="edit" value={editForm.shift} onChange={(shift) => setEditForm({ ...editForm, shift })} />}
 
             {policies && policies.length > 0 && (
               <div className="space-y-2 p-3 rounded-md border bg-muted/30">

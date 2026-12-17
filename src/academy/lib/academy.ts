@@ -233,13 +233,18 @@ export interface Admission {
   batchId?: Batch | null;
   status: string;
   notes: string;
+  totalFeeMinor?: number;
+  paidAtAdmissionMinor?: number;
+  paymentMethod?: string;
+  feeDueDate?: string;
+  invoiceId?: string | null;
   studentId?: Person | null;
   createdAt: string;
 }
 export interface AdmissionList { admissions: Admission[]; total: number; pages: number }
 export interface EnrolResult {
   admission: Admission;
-  student: { _id: string; username: string; name: string };
+  student: { _id: string; username: string; userId?: string; name: string };
   tempPassword?: string;
   alreadyEnrolled?: boolean;
 }
