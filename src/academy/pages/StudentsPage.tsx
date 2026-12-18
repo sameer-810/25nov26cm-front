@@ -14,6 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { GraduationCap, History, Plus, Search, UserPlus } from "lucide-react";
 import { ListState, Pager, Picker } from "@/academy/components/common";
+import StudentSheetActions from "@/academy/components/StudentSheetActions";
 
 interface DirectoryStudent {
   _id: string; firstName: string; lastName: string; username: string; userId?: string; isActive: boolean; course?: string;
@@ -141,6 +142,7 @@ export default function StudentsPage({ rowActions }: { rowActions?: (studentId: 
           <p className="text-muted-foreground text-sm mt-1">{data?.total ?? 0} students</p>
         </div>
         <div className="flex gap-2 flex-wrap">
+          <StudentSheetActions canImport={!!data?.canEdit} />
           {data?.canAssign && (
             <Button variant="outline" disabled={!selected.size} onClick={() => setAssigning([...selected])} data-testid="button-assign-selected">
               <UserPlus className="w-4 h-4 mr-2" />Assign {selected.size || ""} selected
