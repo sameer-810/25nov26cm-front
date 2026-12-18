@@ -134,10 +134,12 @@ export default function MembersPage({ view = "members" }: { view?: "members" | "
   });
 
   const canAddMembers = ["org_admin", "superadmin"].includes(user?.role || "");
+  // After the role cleanup the organization offers only Admin, Teacher and Student (Settings > Roles & Permissions).
+  const coreRolesOnly = !!rolesData?.length && !(rolesData as Array<{ isSystem?: boolean; roleName: string }>).some((r) => r.isSystem && !["org_admin", "teacher", "student"].includes(r.roleName));
   const listedRoles: Array<{ value: string; label: string; roleName: string; baseRole?: string }> =
     rolesData && rolesData.length > 0
       ? (rolesData as any[])
-          .filter((r: any) => r.roleName !== "superadmin" && (r.roleName !== "org_admin" || canAddMembers))
+          .filter((r: any) => r.roleName !== "superadmin" && (r.roleName !== "org_admin" || canAddMembers) && r.assignable !== false)
           .map((r: any) => ({
             value: r._id.toString(),
             label: roleLabels[r.roleName] || r.roleName,
@@ -147,11 +149,11 @@ export default function MembersPage({ view = "members" }: { view?: "members" | "
       : fallbackRoles;
   // Custom roles a member can hold on top of their main role.
   const assignableRoles: AssignableRole[] = ((rolesData || []) as Array<{ _id: string; roleName: string; isSystem?: boolean; permissionKeys?: string[] }>)
-    .filter((r) => !r.isSystem)
+    .filter((r) => !r.isSystem && !coreRolesOnly)
     .map((r) => ({ value: String(r._id), label: r.roleName, permissionKeys: r.permissionKeys || [] }));
   const grantsOf = (ids: string[]) => new Set(assignableRoles.filter((r) => ids.includes(r.value)).flatMap((r) => r.permissionKeys));
   // Member is built in and only admins may create one.
-  const availableRoles = canAddMembers && !listedRoles.some((r) => r.roleName === "member")
+  const availableRoles = canAddMembers && !coreRolesOnly && !listedRoles.some((r) => r.roleName === "member")
     ? [...listedRoles, { value: "system-member", label: "Member", roleName: "member" }]
     : listedRoles;
   // Students join through Admissions only; Add Member never offers the role.
@@ -1094,7 +1096,7 @@ export default function MembersPage({ view = "members" }: { view?: "members" | "
               <MemberRolesField roles={assignableRoles} value={editForm.roleIds || []} onChange={(roleIds) => setEditForm({ ...editForm, roleIds })} disabled={updateUser.isPending} />
             )}
             {user?.role === "org_admin" && selectedMember?._id !== user._id && (
-              <ExtraRolesField mainRole={getRoleName(editForm.role)} value={editForm.extraRoles} onChange={(extraRoles) => setEditForm({ ...editForm, extraRoles })} disabled={updateUser.isPending} />
+              <ExtraRolesField coreRolesOnly={coreRolesOnly} mainRole={getRoleName(editForm.role)} value={editForm.extraRoles} onChange={(extraRoles) => setEditForm({ ...editForm, extraRoles })} disabled={updateUser.isPending} />
             )}
             {user?.role === "org_admin" && selectedMember?._id !== user._id && !["student", "org_admin"].includes(getRoleName(editForm.role)) && (
               <div className="space-y-1">

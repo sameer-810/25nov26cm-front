@@ -52,7 +52,6 @@ export function navItemsFor(user: User): NavItem[] {
     if (canUseAcademy(user, "admissions")) items.push({ group: "Academic", title: "Admissions", url: "/admissions", icon: UserPlus });
     if (canUseReferrals(user)) items.push({ group: "CRM", title: "Referrals", url: "/referrals", icon: Gift });
     items.push({ group: "Communication", title: "Tickets", url: "/tickets", icon: LifeBuoy });
-    if (permitted(user, "chat")) items.push({ group: "Communication", title: "Chat", url: "/chat", icon: MessageCircle });
     if (user.permissions?.performanceReports === true) items.push({ group: "Records", title: "Reports", url: "/reports", icon: BarChart3 });
     if (canSeeShared(user)) items.push({ group: "Records", title: "Shared with me", url: "/shared", icon: Share2 });
     if (canUseReimbursements(user)) items.push({ group: "Records", title: "Reimbursements", url: "/reimbursements", icon: Receipt });
@@ -84,7 +83,6 @@ export function navItemsFor(user: User): NavItem[] {
   if (canUseTickets(user)) items.push({ group: "Communication", title: "Tickets", url: "/tickets", icon: LifeBuoy });
   if (user.role === "org_admin") items.push({ group: "Administration", title: "AI Assistant", url: "/assistant-admin", icon: Bot });
   if (user.role === "org_admin") items.push({ group: "Administration", title: "Login Details", url: "/login-details", icon: KeyRound });
-  if (permitted(user, "chat")) items.push({ group: "Communication", title: "Chat", url: "/chat", icon: MessageCircle });
   if (hasMcqAccess(user)) items.push({ group: "Academic", title: "MCQ", url: "/mcq", icon: ClipboardList });
   if (canUseCrm(user)) items.push({ group: "CRM", title: "Leads", url: "/enquiries", icon: PhoneCall });
   if (canUseAcademy(user, "admissions")) items.push({ group: "Academic", title: "Admissions", url: "/admissions", icon: UserPlus });
@@ -98,7 +96,7 @@ export function navItemsFor(user: User): NavItem[] {
 }
 
 // The bottom bar's shortcuts: the first three of these the person can open, after Dashboard.
-const SHORTCUT_ORDER = ["/time-tracking", "/attendance", "/mcq", "/lectures", "/enquiries", "/tickets", "/fees", "/members", "/leaves", "/chat", "/organizations", "/documents", "/settings"];
+const SHORTCUT_ORDER = ["/time-tracking", "/attendance", "/mcq", "/lectures", "/enquiries", "/tickets", "/fees", "/members", "/leaves", "/organizations", "/documents", "/settings"];
 
 export function shortcutsFor(items: NavItem[]): NavItem[] {
   const home = items.find((i) => i.url === "/");

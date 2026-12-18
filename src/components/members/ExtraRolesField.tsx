@@ -15,13 +15,15 @@ interface Props {
   value: string[];
   onChange: (next: string[]) => void;
   disabled?: boolean;
+  // After the role cleanup only Admin and Teacher can be added.
+  coreRolesOnly?: boolean;
 }
 
 // "Also works as": e.g. a teacher who is also an admin. One account, one attendance history;
 // the person picks the role they act in from the sidebar.
-export function ExtraRolesField({ mainRole, value, onChange, disabled }: Props) {
+export function ExtraRolesField({ mainRole, value, onChange, disabled, coreRolesOnly }: Props) {
   if (!EXTRA_ROLE_CHOICES.some((r) => r.value === mainRole)) return null;
-  const choices = EXTRA_ROLE_CHOICES.filter((r) => r.value !== mainRole);
+  const choices = EXTRA_ROLE_CHOICES.filter((r) => r.value !== mainRole && (!coreRolesOnly || ["org_admin", "teacher"].includes(r.value) || value.includes(r.value)));
   const toggle = (role: string, on: boolean) => onChange(on ? [...value, role] : value.filter((r) => r !== role));
   return (
     <fieldset className="space-y-2" data-testid="extra-roles">

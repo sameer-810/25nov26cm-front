@@ -25,7 +25,7 @@ import { Building2, Plus, GraduationCap, Briefcase, Users, Globe, Phone, MapPin,
 const ORG_FEATURES: { key: string; label: string; academyOnly?: boolean }[] = [
   { key: "crm", label: "CRM (Leads)" }, { key: "assistant", label: "AI Assistant" },
   { key: "attendance", label: "Attendance" }, { key: "leaves", label: "Leaves" }, { key: "timeTracking", label: "Time Tracking" },
-  { key: "tasks", label: "Tasks" }, { key: "projects", label: "Projects" }, { key: "departments", label: "Departments" }, { key: "chat", label: "Chat" },
+  { key: "tasks", label: "Tasks" }, { key: "projects", label: "Projects" }, { key: "departments", label: "Departments" },
   { key: "classes", label: "Classes", academyOnly: true }, { key: "assignments", label: "Assignments", academyOnly: true },
   { key: "admissions", label: "Admissions", academyOnly: true }, { key: "fees", label: "Fees", academyOnly: true }, { key: "lectures", label: "Lectures", academyOnly: true },
   { key: "mcq", label: "MCQ Tests", academyOnly: true },

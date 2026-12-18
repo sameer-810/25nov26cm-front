@@ -27,6 +27,7 @@ import "leaflet/dist/leaflet.css";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import DocumentTemplatesPage from "@/pages/document-templates";
 import RolesPermissionsPage from "@/pages/roles-permissions";
+import { RoleCleanupCard } from "@/components/roles/RoleCleanupCard";
 import SalarySetupPage from "@/pages/salary-setup";
 import { formatTime12 } from "@/lib/utils";
 
@@ -456,7 +457,7 @@ export default function SettingsPage() {
   const orgType = (user?.organizationId as any)?.type;
   const canManagePolicy = ["org_admin", "teacher", "manager"].includes(user?.role || "");
 
-  const [settingsTab, setSettingsTab] = useState("general");
+  const [settingsTab, setSettingsTab] = useState(isSuperAdmin || isOrgAdmin ? "organization" : canManagePolicy ? "attendance" : "account");
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -485,10 +486,6 @@ export default function SettingsPage() {
     attendancePolicyEnabled: true,
     timezone: "UTC",
   });
-
-  const [chatEnabled, setChatEnabled] = useState<boolean>(
-    (user?.organizationId as any)?.features?.chat !== false
-  );
 
   const [newDomain, setNewDomain] = useState("");
 
@@ -734,26 +731,6 @@ export default function SettingsPage() {
   const lockedFeatures = (user?.organizationId as { lockedFeatures?: string[] } | undefined)?.lockedFeatures || [];
   const isLocked = (feature: string) => lockedFeatures.includes(feature);
 
-  const updateChatFeature = useMutation({
-    mutationFn: async (enabled: boolean) => {
-      // Only this switch: sending every feature would undo changes the Super Admin made since sign-in.
-      const res = await apiFetch("/api/organizations/my/features", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ features: { chat: enabled } }),
-      });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.message); }
-      return res.json();
-    },
-    onSuccess: (_, enabled) => {
-      setChatEnabled(enabled);
-      toast({ title: `Chat ${enabled ? "enabled" : "disabled"} successfully` });
-    },
-    onError: (err: Error) => {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
-    },
-  });
-
 
   const updateAcademyFeature = useMutation({
     mutationFn: async ({ feature, enabled }: { feature: string; enabled: boolean }) => {
@@ -923,20 +900,31 @@ export default function SettingsPage() {
 
       <Tabs value={settingsTab} onValueChange={setSettingsTab}>
         <TabsList className="flex-wrap h-auto">
-          <TabsTrigger value="general" data-testid="tab-settings-general">General</TabsTrigger>
+          {(isSuperAdmin || isOrgAdmin) && (
+            <TabsTrigger value="organization" data-testid="tab-settings-organization">{isSuperAdmin ? "Platform" : "Organization"}</TabsTrigger>
+          )}
           {isOrgAdmin && (
             <TabsTrigger value="doc-templates" data-testid="tab-settings-doc-templates">{orgType === "academy" ? "Certificate Templates" : "Doc Templates"}</TabsTrigger>
           )}
           {isOrgAdmin && (
             <>
               <TabsTrigger value="roles-permissions" data-testid="tab-settings-roles">Roles & Permissions</TabsTrigger>
+            </>
+          )}
+          {canManagePolicy && <TabsTrigger value="attendance" data-testid="tab-settings-attendance">Attendance</TabsTrigger>}
+          {isOrgAdmin && <TabsTrigger value="leave" data-testid="tab-settings-leave">Leave</TabsTrigger>}
+          <TabsTrigger value="notifications" data-testid="tab-settings-notifications">Notifications</TabsTrigger>
+          {isOrgAdmin && (
+            <>
+              <TabsTrigger value="features" data-testid="tab-settings-features">Features</TabsTrigger>
+              <TabsTrigger value="data-storage" data-testid="tab-settings-data-storage">Data & Storage</TabsTrigger>
               {orgType !== "academy" && <TabsTrigger value="salary-setup" data-testid="tab-settings-salary">Salary Setup</TabsTrigger>}
             </>
           )}
+          <TabsTrigger value="account" data-testid="tab-settings-account">My Account</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="general" className="space-y-6 mt-4">
-
+        <TabsContent value="organization" className="space-y-6 mt-4">
       {isSuperAdmin && <OrgAdminsCard />}
 
       {(isSuperAdmin || isOrgAdmin) && (
@@ -1046,13 +1034,119 @@ export default function SettingsPage() {
         </Card>
       )}
 
+      {isOrgAdmin && (
+        <Card>
+          <CardContent className="pt-6">
+            {!orgSettingsData ? <Skeleton className="h-10 w-full" /> : (
+                    <div>
+                      <Label className="flex items-center gap-2">
+                        <Globe className="w-4 h-4" />
+                        Organization Timezone
+                      </Label>
+                      <Select
+                        value={orgSettings.timezone}
+                        onValueChange={(v) => {
+                          setOrgSettings({ ...orgSettings, timezone: v });
+                          updateOrgSettings.mutate({ timezone: v });
+                        }}
+                      >
+                        <SelectTrigger className="w-full mt-1" data-testid="select-timezone">
+                          <SelectValue placeholder="Select timezone" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {commonTimezones.map((tz) => (
+                            <SelectItem key={tz} value={tz}>{tz.replace(/_/g, " ")}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-muted-foreground mt-1">Attendance, lectures and reports follow this timezone</p>
+                    </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {isOrgAdmin && <MemberCodeCard />}
+
+      {isOrgAdmin && <OrganizationAssetsCard token={token!} />}
+
+      {isOrgAdmin && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Globe className="w-5 h-5" />
+              Email Domains
+            </CardTitle>
+            <CardDescription>Manage allowed email domains for member account creation</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex gap-2">
+              <Input
+                data-testid="input-new-domain"
+                placeholder="e.g. company.com"
+                value={newDomain}
+                onChange={(e) => setNewDomain(e.target.value.replace(/^@/, "").toLowerCase())}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    const d = newDomain.trim().replace(/^@/, "").toLowerCase();
+                    if (d && !allowedDomains.includes(d)) {
+                      updateDomains.mutate([...allowedDomains, d]);
+                      setNewDomain("");
+                    }
+                  }
+                }}
+              />
+              <Button
+                type="button"
+                data-testid="button-add-domain"
+                disabled={updateDomains.isPending || !newDomain.trim()}
+                onClick={() => {
+                  const d = newDomain.trim().replace(/^@/, "").toLowerCase();
+                  if (d && !allowedDomains.includes(d)) {
+                    updateDomains.mutate([...allowedDomains, d]);
+                    setNewDomain("");
+                  }
+                }}
+              >
+                <Plus className="w-4 h-4 mr-1" />
+                Add
+              </Button>
+            </div>
+            {allowedDomains.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No domains added yet. Add a domain above to enable domain-based email creation.</p>
+            ) : (
+              <div className="space-y-2">
+                {allowedDomains.map((d) => (
+                  <div key={d} className="flex items-center justify-between px-3 py-2 rounded-md border bg-muted/30" data-testid={`domain-item-${d}`}>
+                    <span className="text-sm font-mono">@{d}</span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-destructive hover:text-destructive"
+                      data-testid={`button-delete-domain-${d}`}
+                      disabled={updateDomains.isPending}
+                      onClick={() => updateDomains.mutate(allowedDomains.filter((x) => x !== d))}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+        </TabsContent>
+
+        <TabsContent value="attendance" className="space-y-6 mt-4">
       {canManagePolicy && (
         <>
           <Card>
             <CardHeader>
               <CardTitle className="text-lg flex items-center gap-2">
                 <Settings className="w-5 h-5" />
-                Organization Settings
+                Attendance Settings
               </CardTitle>
               <CardDescription>Shared settings that apply across all attendance sessions</CardDescription>
             </CardHeader>
@@ -1090,31 +1184,6 @@ export default function SettingsPage() {
                     </ul>
                   </div>
 
-                  {isOrgAdmin && (
-                    <div>
-                      <Label className="flex items-center gap-2">
-                        <Globe className="w-4 h-4" />
-                        Organization Timezone
-                      </Label>
-                      <Select
-                        value={orgSettings.timezone}
-                        onValueChange={(v) => {
-                          setOrgSettings({ ...orgSettings, timezone: v });
-                          updateOrgSettings.mutate({ timezone: v });
-                        }}
-                      >
-                        <SelectTrigger className="w-full mt-1" data-testid="select-timezone">
-                          <SelectValue placeholder="Select timezone" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {commonTimezones.map((tz) => (
-                            <SelectItem key={tz} value={tz}>{tz.replace(/_/g, " ")}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <p className="text-xs text-muted-foreground mt-1">Attendance, lectures and reports follow this timezone</p>
-                    </div>
-                  )}
                 </div>
               )}
             </CardContent>
@@ -1218,6 +1287,14 @@ export default function SettingsPage() {
         </>
       )}
 
+      {isOrgAdmin && <LocationSetupCard token={token!} />}
+        </TabsContent>
+
+        <TabsContent value="leave" className="space-y-6 mt-4">
+      {isOrgAdmin && <LeaveVisibilityCard />}
+        </TabsContent>
+
+        <TabsContent value="notifications" className="space-y-6 mt-4">
       {isOrgAdmin && (
         <Card>
           <CardHeader>
@@ -1302,6 +1379,10 @@ export default function SettingsPage() {
         </Card>
       )}
 
+      <SoundSettingsCard />
+        </TabsContent>
+
+        <TabsContent value="features" className="space-y-6 mt-4">
       {isOrgAdmin && (
         <Card>
           <CardHeader>
@@ -1317,18 +1398,6 @@ export default function SettingsPage() {
                 Switches that are greyed out were turned off by the platform administrator. Ask them to turn the feature back on.
               </p>
             )}
-            <div className="flex items-center justify-between py-2 border-b">
-              <div>
-                <p className="font-medium text-sm">Chat</p>
-                <p className="text-xs text-muted-foreground">Allow members to send direct and group messages</p>
-              </div>
-              <Switch
-                data-testid="switch-chat-enabled"
-                checked={chatEnabled}
-                disabled={updateChatFeature.isPending || isLocked("chat")}
-                onCheckedChange={(val) => updateChatFeature.mutate(val)}
-              />
-            </div>
             <div className="flex items-center justify-between py-2 border-b">
               <div>
                 <p className="font-medium text-sm">CRM</p>
@@ -1358,86 +1427,14 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
       )}
+        </TabsContent>
 
-      <SoundSettingsCard />
-
-      {isOrgAdmin && <LeaveVisibilityCard />}
-      {isOrgAdmin && <MemberCodeCard />}
+        <TabsContent value="data-storage" className="space-y-6 mt-4">
       {isOrgAdmin && <DatabaseCard />}
       {isOrgAdmin && <StorageCard />}
+        </TabsContent>
 
-      {isOrgAdmin && <OrganizationAssetsCard token={token!} />}
-
-      {isOrgAdmin && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Globe className="w-5 h-5" />
-              Email Domains
-            </CardTitle>
-            <CardDescription>Manage allowed email domains for member account creation</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex gap-2">
-              <Input
-                data-testid="input-new-domain"
-                placeholder="e.g. company.com"
-                value={newDomain}
-                onChange={(e) => setNewDomain(e.target.value.replace(/^@/, "").toLowerCase())}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    const d = newDomain.trim().replace(/^@/, "").toLowerCase();
-                    if (d && !allowedDomains.includes(d)) {
-                      updateDomains.mutate([...allowedDomains, d]);
-                      setNewDomain("");
-                    }
-                  }
-                }}
-              />
-              <Button
-                type="button"
-                data-testid="button-add-domain"
-                disabled={updateDomains.isPending || !newDomain.trim()}
-                onClick={() => {
-                  const d = newDomain.trim().replace(/^@/, "").toLowerCase();
-                  if (d && !allowedDomains.includes(d)) {
-                    updateDomains.mutate([...allowedDomains, d]);
-                    setNewDomain("");
-                  }
-                }}
-              >
-                <Plus className="w-4 h-4 mr-1" />
-                Add
-              </Button>
-            </div>
-            {allowedDomains.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No domains added yet. Add a domain above to enable domain-based email creation.</p>
-            ) : (
-              <div className="space-y-2">
-                {allowedDomains.map((d) => (
-                  <div key={d} className="flex items-center justify-between px-3 py-2 rounded-md border bg-muted/30" data-testid={`domain-item-${d}`}>
-                    <span className="text-sm font-mono">@{d}</span>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 text-destructive hover:text-destructive"
-                      data-testid={`button-delete-domain-${d}`}
-                      disabled={updateDomains.isPending}
-                      onClick={() => updateDomains.mutate(allowedDomains.filter((x) => x !== d))}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {isOrgAdmin && <LocationSetupCard token={token!} />}
-
+        <TabsContent value="account" className="space-y-6 mt-4">
       <Card>
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
@@ -1504,8 +1501,8 @@ export default function SettingsPage() {
           </form>
         </CardContent>
       </Card>
-
         </TabsContent>
+
 
         {isOrgAdmin && (
           <>
@@ -1516,6 +1513,7 @@ export default function SettingsPage() {
             </TabsContent>
             <TabsContent value="roles-permissions">
               <div className="-mx-6 -mb-6">
+                {orgType === "academy" && <RoleCleanupCard />}
                 <RolesPermissionsPage />
               </div>
             </TabsContent>

@@ -27,7 +27,6 @@ const WhatsappNotificationsPage = lazy(() => import("@/pages/whatsapp-notificati
 const TimeTrackingPage = lazy(() => import("@/pages/time-tracking"));
 const ClassesPage = lazy(() => import("@/pages/classes"));
 const ActivityLogsPage = lazy(() => import("@/pages/activity-logs"));
-const ChatPage = lazy(() => import("@/pages/chat"));
 const DocumentTemplatesPage = lazy(() => import("@/pages/document-templates"));
 const DocumentsPage = lazy(() => import("@/pages/documents"));
 const RolesPermissionsPage = lazy(() => import("@/pages/roles-permissions"));
@@ -203,7 +202,6 @@ const PAGE_TITLES: Record<string, string> = {
   whatsapp: "WhatsApp",
   classes: "Classes",
   "activity-logs": "Activity Logs",
-  chat: "Chat",
   settings: "Settings",
   "document-templates": "Document Templates",
   documents: "Documents",
@@ -309,7 +307,6 @@ function AuthenticatedRouter() {
           </Route>
         )}
         {canUseReimbursements(user) && <Route path="/reimbursements" component={ReimbursementsPage} />}
-        {permitted(user, "chat") && <Route path="/chat" component={ChatPage} />}
         {canSeeShared(user) && (
           <Route path="/shared">
             <Suspense fallback={<McqFallback />}><SharedPage /></Suspense>
@@ -366,7 +363,6 @@ function AuthenticatedRouter() {
       {["org_admin", "teacher", "manager"].includes(user?.role || "") && (
         <Route path="/activity-logs" component={ActivityLogsPage} />
       )}
-      {permitted(user, "chat") && <Route path="/chat" component={ChatPage} />}
       <Route path="/settings" component={SettingsPage} />
       {canUseDocuments(user) && (
         <Route path="/document-templates" component={DocumentTemplatesPage} />
