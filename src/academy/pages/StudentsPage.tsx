@@ -29,6 +29,11 @@ interface HistoryEntry { _id: string; kind: "batch_added" | "batch_removed" | "t
 interface AssignResult { added: number; removed: number; unchanged: number; teacherChanged: number }
 
 const STATUSES = [{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }];
+const SORTS = [
+  { value: "name:asc", label: "Name A to Z" }, { value: "name:desc", label: "Name Z to A" },
+  { value: "userId:asc", label: "User ID ascending" }, { value: "userId:desc", label: "User ID descending" },
+  { value: "username:asc", label: "Username A to Z" }, { value: "username:desc", label: "Username Z to A" },
+];
 const KEEP = "__keep";
 const CLEAR = "__clear";
 const fullName = (s: DirectoryStudent) => `${s.firstName} ${s.lastName === "-" ? "" : s.lastName}`.trim();
@@ -116,6 +121,9 @@ export default function StudentsPage({ rowActions }: { rowActions?: (studentId: 
   const api = useMcqApi();
   const { user } = useAuth();
   const [q, setQ] = useState("");
+  const [userIdQ, setUserIdQ] = useState("");
+  const [usernameQ, setUsernameQ] = useState("");
+  const [sortBy, setSortBy] = useState("");
   const [courseId, setCourseId] = useState("");
   const [batchId, setBatchId] = useState("");
   const [teacherId, setTeacherId] = useState("");
@@ -126,7 +134,8 @@ export default function StudentsPage({ rowActions }: { rowActions?: (studentId: 
   const [history, setHistory] = useState<DirectoryStudent | null>(null);
 
   const params = new URLSearchParams({ page: String(page) });
-  for (const [key, value] of Object.entries({ q: q.trim(), courseId, batchId, teacherId, status })) if (value) params.set(key, value);
+  if (sortBy) { const [sort, order] = sortBy.split(":"); params.set("sort", sort); params.set("order", order); }
+  for (const [key, value] of Object.entries({ q: q.trim(), userId: userIdQ.trim(), username: usernameQ.trim(), courseId, batchId, teacherId, status })) if (value) params.set(key, value);
   const { data, isLoading, error } = useQuery({ queryKey: ["/api/students", params.toString()], queryFn: () => api.get<Directory>(`/api/students?${params}`) });
   const { data: options } = useQuery({ queryKey: ["/api/students", "options"], queryFn: () => api.get<Options>("/api/students/options") });
   const filter = (setter: (v: string) => void) => (v: string) => { setter(v); setPage(1); setSelected(new Set()); };
@@ -156,21 +165,24 @@ export default function StudentsPage({ rowActions }: { rowActions?: (studentId: 
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-        <div className="relative lg:col-span-1 sm:col-span-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="relative">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input className="pl-9" placeholder="Name, username or ID" aria-label="Search students" value={q} onChange={(e) => filter(setQ)(e.target.value)} data-testid="input-search-students" />
         </div>
+        <Input placeholder="User ID" aria-label="Filter by User ID" value={userIdQ} onChange={(e) => filter(setUserIdQ)(e.target.value)} data-testid="input-filter-userid" />
+        <Input placeholder="Username" aria-label="Filter by username" value={usernameQ} onChange={(e) => filter(setUsernameQ)(e.target.value)} data-testid="input-filter-username" />
         <Picker label="Course" allLabel="All courses" value={courseId} onChange={filter(setCourseId)} options={(options?.courses || []).map((c) => ({ value: c._id, label: c.title }))} testId="select-filter-course" />
         <Picker label="Batch" allLabel="All batches" value={batchId} onChange={filter(setBatchId)} options={(options?.batches || []).map((b) => ({ value: b._id, label: b.batchName }))} testId="select-filter-batch" />
         <Picker label="Teacher" allLabel="All teachers" value={teacherId} onChange={filter(setTeacherId)} options={(options?.teachers || []).map((t) => ({ value: t._id, label: t.name }))} testId="select-filter-teacher" />
         <Picker label="Status" allLabel="Any status" value={status} onChange={filter(setStatus)} options={STATUSES} testId="select-filter-status" />
+        <Picker label="Sort" allLabel="Sort: default" value={sortBy} onChange={filter(setSortBy)} options={SORTS} testId="select-sort-students" />
       </div>
 
       <ListState isLoading={isLoading} error={error as Error | null} isEmpty={!students.length} emptyText="No students match" icon={GraduationCap}>
         <Card>
           <CardContent className="p-0 overflow-x-auto">
-            <table className="w-full text-sm min-w-[720px]" data-testid="table-students">
+            <table className="w-full text-sm min-w-[860px]" data-testid="table-students">
               <thead>
                 <tr className="border-b bg-muted/40 text-left">
                   {data?.canAssign && (
@@ -178,6 +190,8 @@ export default function StudentsPage({ rowActions }: { rowActions?: (studentId: 
                       <Checkbox aria-label="Select all on this page" checked={allOnPage} onCheckedChange={(on) => setSelected(on ? new Set(students.map((s) => s._id)) : new Set())} />
                     </th>
                   )}
+                  <th className="p-3">User ID</th>
+                  <th className="p-3">Username</th>
                   <th className="p-3">Student</th>
                   <th className="p-3">Batches</th>
                   <th className="p-3">Teacher</th>
@@ -189,9 +203,11 @@ export default function StudentsPage({ rowActions }: { rowActions?: (studentId: 
                 {students.map((s) => (
                   <tr key={s._id} className="border-b last:border-0" data-testid={`row-student-${s._id}`}>
                     {data?.canAssign && <td className="p-3"><Checkbox aria-label={`Select ${fullName(s)}`} checked={selected.has(s._id)} onCheckedChange={() => toggle(s._id)} /></td>}
+                    <td className="p-3 whitespace-nowrap" data-testid={`text-student-userid-${s._id}`}>{s.userId || <span className="text-muted-foreground">-</span>}</td>
+                    <td className="p-3 whitespace-nowrap">{s.username}</td>
                     <td className="p-3">
                       <Link href={`/members/${s._id}`} className="font-medium hover:underline">{fullName(s)}</Link>
-                      <p className="text-xs text-muted-foreground">@{s.username}{s.userId ? ` · ${s.userId}` : ""}{courseLabel(s) ? ` · ${courseLabel(s)}` : ""}</p>
+                      {courseLabel(s) && <p className="text-xs text-muted-foreground">{courseLabel(s)}</p>}
                     </td>
                     <td className="p-3">{s.batches.length ? s.batches.map((b) => b.batchName).join(", ") : <span className="text-muted-foreground">None</span>}</td>
                     <td className="p-3">{s.teacher?.name || <span className="text-muted-foreground">None</span>}</td>
