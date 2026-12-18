@@ -14,6 +14,11 @@ import { GraduationCap, Loader2, Plus, Search } from "lucide-react";
 import { useMcqApi } from "@/mcq/lib/api";
 import { ADMISSION_STATUSES, PAYMENT_METHODS, formatMoney, nameOf, toMinor, toOptions, type Admission, type AdmissionList, type Batch, type Course, type EnrolResult, type Enquiry } from "@/academy/lib/academy";
 import { ListState, Pager, Picker, StatusBadge } from "@/academy/components/common";
+import ConfirmDeleteButton from "@/components/ConfirmDeleteButton";
+
+// "enrolled" is stored for an approved application (its student exists). "approved" is only on
+// applications approved before approval made the student: they still need their account created.
+const STATUS_LABELS: Record<string, string> = { applied: "Pending", enrolled: "Approved", approved: "Approved, no account yet", rejected: "Rejected" };
 
 const NO_BATCH = "none";
 const EMPTY = { enquiryId: "", firstName: "", lastName: "", email: "", phone: "", parentPhone: "", education: "", courseId: "", batchId: "", notes: "", totalFee: "", paidNow: "", paymentMethod: "cash", feeDueDate: "" };
@@ -64,7 +69,7 @@ export default function AdmissionsPage() {
     setCreateOpen(true);
   }, [enquiry]);
 
-  // The next User ID in the organization's format. It is given when the student is enrolled.
+  // The next User ID in the organization's format. It is given only when the application is approved.
   const { data: codes } = useQuery({
     queryKey: ["/api/policy/org-settings"],
     queryFn: () => api.get<CodeSettings>("/api/policy/org-settings"),
@@ -102,20 +107,28 @@ export default function AdmissionsPage() {
     onSuccess: () => { refresh(); toast({ title: editingId ? "Application updated" : "Application added" }); closeForm(); },
     onError: failed,
   });
+  // The student, User ID, login and fees are made on approval: shown once, like a new member's password.
+  const studentMade = (result: EnrolResult) => {
+    refresh();
+    queryClient.invalidateQueries({ queryKey: ["/api/enquiries"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/batches"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/students"] });
+    setEnrolled(result);
+  };
   const review = useMutation({
-    mutationFn: ({ id, decision }: { id: string; decision: string }) => api.post(`/api/admissions/${id}/review`, { decision }),
-    onSuccess: refresh,
+    mutationFn: ({ id, decision }: { id: string; decision: string }) => api.post<EnrolResult>(`/api/admissions/${id}/review`, { decision }),
+    onSuccess: (result, { decision }) => (decision === "approved" ? studentMade(result) : refresh()),
     onError: failed,
   });
   const enrol = useMutation({
     mutationFn: (id: string) => api.post<EnrolResult>(`/api/admissions/${id}/enrol`),
-    onSuccess: (result) => {
-      refresh();
-      queryClient.invalidateQueries({ queryKey: ["/api/enquiries"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/batches"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
-      setEnrolled(result);
-    },
+    onSuccess: studentMade,
+    onError: failed,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => api.delete(`/api/admissions/${id}`),
+    onSuccess: () => { refresh(); toast({ title: "Application deleted" }); },
     onError: failed,
   });
 
@@ -137,7 +150,7 @@ export default function AdmissionsPage() {
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input className="pl-9" placeholder="Search name, email or phone" aria-label="Search applications" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} data-testid="input-admission-search" />
         </div>
-        <Picker label="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={toOptions(ADMISSION_STATUSES)} allLabel="All statuses" testId="filter-admission-status" />
+        <Picker label="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={ADMISSION_STATUSES.map((s) => ({ value: s, label: STATUS_LABELS[s] }))} allLabel="All statuses" testId="filter-admission-status" />
       </div>
 
       <ListState isLoading={isLoading} error={error} isEmpty={admissions.length === 0} emptyText="No applications found" icon={GraduationCap}>
@@ -148,7 +161,10 @@ export default function AdmissionsPage() {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-medium">{a.firstName} {a.lastName}</span>
-                    <StatusBadge status={a.status} />
+                    <StatusBadge status={a.status} label={STATUS_LABELS[a.status]} />
+                    <span className="text-xs text-muted-foreground" data-testid={`text-admission-user-id-${a._id}`}>
+                      Student ID: {a.studentId?.userId ? <span className="font-mono">{a.studentId.userId}</span> : "Not assigned"}
+                    </span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1 break-words">
                     {[a.email, a.phone, a.courseId?.title, a.batchId?.batchName, a.parentPhone && `Parent ${a.parentPhone}`, a.status === "enrolled" && (a.studentId?.username || nameOf(a.studentId))].filter(Boolean).join(" · ")}
@@ -160,7 +176,7 @@ export default function AdmissionsPage() {
                   )}
                 </div>
                   <div className="flex gap-2">
-                    {/* Anyone who sees an application may correct it until enrolment; the server checks their scope. */}
+                    {/* Anyone who sees an application may correct it until it is approved; the server checks their scope. */}
                     {["applied", "approved"].includes(a.status) && (
                       <Button size="sm" variant="outline" onClick={() => openEdit(a)} data-testid={`button-edit-admission-${a._id}`}>Edit</Button>
                     )}
@@ -172,8 +188,18 @@ export default function AdmissionsPage() {
                     )}
                     {isAdmin && a.status === "approved" && (
                       <Button size="sm" disabled={enrol.isPending} onClick={() => enrol.mutate(a._id)} data-testid={`button-enrol-${a._id}`}>
-                        {enrol.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}Enrol
+                        {enrol.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}Create student account
                       </Button>
+                    )}
+                    {/* An approved application is the student's record: it has no Delete. */}
+                    {isAdmin && a.status !== "enrolled" && (
+                      <ConfirmDeleteButton
+                        title="Delete this application?"
+                        description={`${a.firstName} ${a.lastName}'s application will be removed from the list. No student account or Student ID is made, and the Activity Log keeps a note of who deleted it.`}
+                        onConfirm={() => remove.mutate(a._id)}
+                        disabled={remove.isPending}
+                        testId={`button-delete-admission-${a._id}`}
+                      />
                     )}
                   </div>
               </CardContent>
@@ -188,13 +214,13 @@ export default function AdmissionsPage() {
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingId ? "Edit Application" : "New Application"}</DialogTitle>
-            <DialogDescription>{editingId ? "Change the student's details or fees before they are enrolled." : form.enquiryId ? "Filled in from the enquiry. Check the details." : "Enter the student's details."}</DialogDescription>
+            <DialogDescription>{editingId ? "Change the student's details or fees before the application is approved." : form.enquiryId ? "Filled in from the enquiry. Check the details." : "Enter the student's details."}</DialogDescription>
           </DialogHeader>
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
             {!editingId && (
               <div className="rounded-md bg-muted px-3 py-2 text-sm" data-testid="text-next-student-id">
                 Student User ID: <span className="font-mono font-medium">{nextUserId || "…"}</span>
-                <span className="block text-xs text-muted-foreground">Given in order when the student is enrolled, so it moves up if someone else is enrolled first.</span>
+                <span className="block text-xs text-muted-foreground">Given only when the application is approved, in order, so it moves up if someone else is approved first.</span>
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -235,7 +261,7 @@ export default function AdmissionsPage() {
                   )}
                 </div>
               )}
-              <p className="text-xs text-muted-foreground">On enrolment the total becomes the student's invoice and the amount paid its first receipt.</p>
+              <p className="text-xs text-muted-foreground">On approval the total becomes the student's invoice and the amount paid its first receipt.</p>
             </fieldset>
             <div className="space-y-1">
               <Label htmlFor="admission-notes">Notes</Label>
@@ -251,7 +277,7 @@ export default function AdmissionsPage() {
       <Dialog open={!!enrolled} onOpenChange={(open) => { if (!open) setEnrolled(null); }}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>{enrolled?.alreadyEnrolled ? "Already enrolled" : "Student enrolled"}</DialogTitle>
+            <DialogTitle>{enrolled?.alreadyEnrolled ? "Already approved" : "Application approved: student created"}</DialogTitle>
             <DialogDescription>
               {enrolled?.tempPassword ? "Copy this password now. It won't be shown again, and the student must change it at first sign-in." : "This student already has an account. Reset the password on the Members page if needed."}
             </DialogDescription>

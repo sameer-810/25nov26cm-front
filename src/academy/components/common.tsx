@@ -95,7 +95,7 @@ const TONES: Record<string, string> = {
   bad_debt: "bg-zinc-700/10 text-zinc-700 dark:text-zinc-300",
 };
 
-export function StatusBadge({ status, tone }: { status: string; tone?: string }) {
-  const text = status.replace(/_/g, " ");
+export function StatusBadge({ status, tone, label }: { status: string; tone?: string; label?: string }) {
+  const text = label || status.replace(/_/g, " ");
   return <span className={`rounded px-2 py-0.5 text-xs font-medium capitalize ${tone || TONES[status] || "bg-muted"}`}>{text}</span>;
 }
