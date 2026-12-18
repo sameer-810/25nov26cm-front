@@ -22,6 +22,7 @@ import { ListState, Pager, Picker, StatusBadge } from "@/academy/components/comm
 import InvoiceDialog from "@/academy/components/InvoiceDialog";
 import FeePlans from "@/academy/components/FeePlans";
 import FeeReportPanel from "@/academy/components/FeeReportPanel";
+import { useHistoryState } from "@/lib/navigation";
 
 const EMPTY = { studentId: "", title: "", amount: "", dueDate: "", notes: "" };
 
@@ -87,9 +88,9 @@ function MarkPaidDialog({ invoice, onClose }: { invoice: PaidInvoice; onClose: (
 function Invoices({ isAdmin, isStudent }: { isAdmin: boolean; isStudent: boolean }) {
   const api = useMcqApi();
   const { toast } = useToast();
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const [q, setQ] = useHistoryState("q", "");
+  const [status, setStatus] = useHistoryState("status", "");
+  const [page, setPage] = useHistoryState("page", 1);
   const [form, setForm] = useState(EMPTY);
   const [createOpen, setCreateOpen] = useState(false);
   const [openId, setOpenId] = useState("");

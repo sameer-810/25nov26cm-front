@@ -30,6 +30,7 @@ import RolesPermissionsPage from "@/pages/roles-permissions";
 import { RoleCleanupCard } from "@/components/roles/RoleCleanupCard";
 import SalarySetupPage from "@/pages/salary-setup";
 import { formatTime12 } from "@/lib/utils";
+import { useHistoryState } from "@/lib/navigation";
 
 function OrganizationAssetsCard({ token }: { token: string }) {
   const { toast } = useToast();
@@ -457,7 +458,7 @@ export default function SettingsPage() {
   const orgType = (user?.organizationId as any)?.type;
   const canManagePolicy = ["org_admin", "teacher", "manager"].includes(user?.role || "");
 
-  const [settingsTab, setSettingsTab] = useState(isSuperAdmin || isOrgAdmin ? "organization" : canManagePolicy ? "attendance" : "account");
+  const [settingsTab, setSettingsTab] = useHistoryState("settingsTab", isSuperAdmin || isOrgAdmin ? "organization" : canManagePolicy ? "attendance" : "account");
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);

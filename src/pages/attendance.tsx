@@ -19,6 +19,7 @@ import { CheckInCard } from "@/components/attendance/CheckInCard";
 import { CalendarCheck, CheckCircle2, Clock, XCircle, Users, Bell, Check, X, UserCheck, FileDown, Copy } from "lucide-react";
 import { EmptyState } from "@/components/ui/states";
 import ConfirmDeleteButton from "@/components/ConfirmDeleteButton";
+import { useHistoryState } from "@/lib/navigation";
 
 const statusBadge: Record<string, { className: string; label: string }> = {
   present: { className: "bg-chart-2/10 text-chart-2", label: "Present" },
@@ -86,7 +87,7 @@ export default function AttendancePage() {
   const { toast } = useToast();
   const orgType = user?.organizationId?.type;
   const tabs = getRoleTabs(user?.role || "", orgType, marksAllStudents(user));
-  const [activeTab, setActiveTab] = useState(tabs[0]?.value || "my");
+  const [activeTab, setActiveTab] = useHistoryState("activeTab", tabs[0]?.value || "my");
 
   const { data: myRecords, isLoading: myLoading } = useQuery({
     queryKey: ["/api/attendance/my"],

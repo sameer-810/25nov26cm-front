@@ -16,6 +16,7 @@ import { ListState, Pager, Picker, StatusBadge } from "@/academy/components/comm
 import EnquiryDialog from "@/academy/components/EnquiryDialog";
 import LeadSourcesSheet from "@/academy/components/LeadSourcesSheet";
 import ImportLeadsDialog from "@/academy/components/ImportLeadsDialog";
+import { useHistoryState } from "@/lib/navigation";
 
 const EMPTY = { name: "", phone: "", email: "", courseId: "", source: "walk_in", assignedTo: "", nextFollowUpDate: "", note: "" };
 
@@ -23,13 +24,13 @@ export default function EnquiriesPage() {
   const api = useMcqApi();
   const { user, token } = useAuth();
   const { toast } = useToast();
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
+  const [q, setQ] = useHistoryState("q", "");
+  const [status, setStatus] = useHistoryState("status", "");
   const [source, setSource] = useState("");
   const [stage, setStage] = useState<LeadStage | "">("");
   const [assignee, setAssignee] = useState("");
   const [due, setDue] = useState(false);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useHistoryState("page", 1);
   const [form, setForm] = useState(EMPTY);
   const [createOpen, setCreateOpen] = useState(false);
   const [openId, setOpenId] = useState("");

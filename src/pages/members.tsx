@@ -30,6 +30,7 @@ import { PeopleTabs } from "@/components/members/PeopleTabs";
 import StudentsPage from "@/academy/pages/StudentsPage";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Link } from "wouter";
+import { useHistoryState } from "@/lib/navigation";
 
 const roleLabels: Record<string, string> = {
   org_admin: "Admin",
@@ -58,7 +59,7 @@ export default function MembersPage({ view = "members" }: { view?: "members" | "
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [selectedMember, setSelectedMember] = useState<any>(null);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useHistoryState("search", "");
   const [filterRole, setFilterRole] = useState("all");
   const [showEditPassword, setShowEditPassword] = useState(false);
   const [tempPwdState, setTempPwdState] = useState<{ open: boolean; password: string; username: string }>({ open: false, password: "", username: "" });

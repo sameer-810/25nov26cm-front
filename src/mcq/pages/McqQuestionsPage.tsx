@@ -16,6 +16,7 @@ import { useMcqApi } from "@/mcq/lib/api";
 import type { McqQuestion, QuestionPayload } from "@/mcq/lib/types";
 import QuestionFormDialog from "@/mcq/components/QuestionFormDialog";
 import { useClampPage } from "@/mcq/lib/usePagination";
+import { useHistoryState } from "@/lib/navigation";
 
 const PAGE_SIZE = 20;
 
@@ -27,8 +28,8 @@ export default function McqQuestionsPage() {
   const [sharing, setSharing] = useState<McqQuestion | null>(null);
   const [history, setHistory] = useState<McqQuestion | null>(null);
   const [subject, setSubject] = useState("all");
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useHistoryState("search", "");
+  const [page, setPage] = useHistoryState("page", 1);
 
   const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
   if (subject !== "all") params.set("subject", subject);

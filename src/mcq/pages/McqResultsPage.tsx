@@ -16,12 +16,13 @@ import { isMcqStaff } from "@/mcq/lib/roles";
 import { pctOf, scoreVariant, type McqAttemptSummary } from "@/mcq/lib/types";
 import { StatCard } from "@/components/stat-card";
 import PeriodSelect, { periodLabels, type Period } from "@/mcq/components/PeriodSelect";
+import { useHistoryState } from "@/lib/navigation";
 
 function StaffResults() {
   const api = useMcqApi();
   const { toast } = useToast();
   const [period, setPeriod] = useState<Period>("all");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useHistoryState("search", "");
 
   const params = new URLSearchParams({ period });
   if (search.trim()) params.set("search", search.trim());

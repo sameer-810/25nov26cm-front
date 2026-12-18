@@ -15,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Search, BookOpen, Pencil, Trash2, ChevronDown, ChevronRight, Users, UserPlus, UserMinus } from "lucide-react";
+import { useHistoryState } from "@/lib/navigation";
 
 export default function ClassesPage() {
   const { token, user } = useAuth();
@@ -24,7 +25,7 @@ export default function ClassesPage() {
   const [addStudentsOpen, setAddStudentsOpen] = useState(false);
   const [selectedClass, setSelectedClass] = useState<any>(null);
   const [expandedClassId, setExpandedClassId] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useHistoryState("search", "");
 
   const [form, setForm] = useState({
     className: "",

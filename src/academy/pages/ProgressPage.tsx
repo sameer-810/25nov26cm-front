@@ -17,6 +17,7 @@ import StudentProgressView from "@/academy/components/StudentProgressView";
 import RecoveryPanel from "@/academy/components/RecoveryPanel";
 import { progressPdf, type StudentProgress } from "@/academy/lib/progress";
 import type { Batch } from "@/academy/lib/academy";
+import { useHistoryState } from "@/lib/navigation";
 
 interface StudentRow { _id: string; firstName: string; lastName: string; username: string; userId?: string; completed: number; pending: number }
 
@@ -51,7 +52,7 @@ export default function ProgressPage() {
   const api = useMcqApi();
   const { toast } = useToast();
   const [range, setRange] = useState({ from: "", to: "" });
-  const [batchId, setBatchId] = useState("");
+  const [batchId, setBatchId] = useHistoryState("batchId", "");
   const [studentId, setStudentId] = useState("");
   const q = query(range.from, range.to);
   const isStudent = user?.role === "student";

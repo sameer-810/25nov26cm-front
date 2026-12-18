@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Copy, KeyRound, Search } from "lucide-react";
 import { useMcqApi } from "@/mcq/lib/api";
 import { ListState, Pager, Picker } from "@/academy/components/common";
+import { useHistoryState } from "@/lib/navigation";
 
 interface LoginRow {
   _id: string;
@@ -32,10 +33,10 @@ const roleLabel = (r: string) => (r === "org_admin" ? "Admin" : r.charAt(0).toUp
 export default function LoginDetailsPage() {
   const api = useMcqApi();
   const { toast } = useToast();
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const [q, setQ] = useHistoryState("q", "");
+  const [query, setQuery] = useHistoryState("query", "");
+  const [status, setStatus] = useHistoryState("status", "");
+  const [page, setPage] = useHistoryState("page", 1);
   const [issued, setIssued] = useState<{ username: string; password: string } | null>(null);
   useEffect(() => {
     const t = setTimeout(() => { setQuery(q.trim()); setPage(1); }, 300);

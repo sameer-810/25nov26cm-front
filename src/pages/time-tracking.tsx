@@ -24,6 +24,7 @@ import TimeSummaryCards from "@/components/time/TimeSummaryCards";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
 import { EmptyState } from "@/components/ui/states";
 import { chartColor } from "@/lib/chart-colors";
+import { useHistoryState } from "@/lib/navigation";
 
 
 function formatDuration(minutes: number) {
@@ -47,7 +48,7 @@ export default function TimeTrackingPage() {
   const today = localDateString();
   const [fromDate, setFromDate] = useState(today);
   const [toDate, setToDate] = useState(today);
-  const [viewTab, setViewTab] = useState<"entries" | "report" | "approvals">("entries");
+  const [viewTab, setViewTab] = useHistoryState<"entries" | "report" | "approvals">("viewTab", "entries");
   const [manualOpen, setManualOpen] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string>("");
 

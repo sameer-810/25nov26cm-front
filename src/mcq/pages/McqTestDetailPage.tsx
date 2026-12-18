@@ -24,6 +24,7 @@ import { AssignStudentsDialog, ManageAssignmentsDialog, ShareTestDialog } from "
 import VersionHistoryDialog from "@/mcq/components/VersionHistoryDialog";
 import { externalTestLink } from "./McqTestsPage";
 import TestWindowFields, { fromLocalInput, toLocalInput } from "@/mcq/components/TestWindowFields";
+import { BackLink } from "@/lib/navigation";
 
 const MINIMUM_QUESTIONS = 10;
 
@@ -158,7 +159,7 @@ export default function McqTestDetailPage() {
     <div className="space-y-6">
       <div className="space-y-3">
         <div className="flex items-center gap-3">
-          <Link href="/tests"><Button size="icon" variant="ghost" data-testid="button-back"><ArrowLeft className="w-4 h-4" /></Button></Link>
+          <BackLink fallback="/tests"><Button size="icon" variant="ghost" data-testid="button-back"><ArrowLeft className="w-4 h-4" /></Button></BackLink>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="page-title truncate" data-testid="text-test-title">{test.title}</h1>

@@ -1,3 +1,4 @@
+import "@/lib/navigation";
 import { apiFetch } from "@/lib/api";
 import { useState, useEffect, lazy, Suspense } from "react";
 import { Switch, Route, Redirect, useLocation } from "wouter";

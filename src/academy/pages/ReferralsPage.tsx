@@ -12,6 +12,7 @@ import { useMcqApi } from "@/mcq/lib/api";
 import { ListState, Pager, Picker, StatusBadge } from "@/academy/components/common";
 import { ReferralDialog } from "@/academy/components/ReferralDialog";
 import { REFERRAL_STATUSES, dateOf, personName, rewardLabel, rewardValue, type ReferralList, type Reward } from "@/academy/lib/referrals";
+import { useHistoryState } from "@/lib/navigation";
 
 // Staff side of student referrals. The list is what the server lets this person see: the ones
 // assigned to them, or every one with "All Referrals".
@@ -38,9 +39,9 @@ export default function ReferralsPage() {
 
 function ReferralTable() {
   const api = useMcqApi();
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const [q, setQ] = useHistoryState("q", "");
+  const [status, setStatus] = useHistoryState("status", "");
+  const [page, setPage] = useHistoryState("page", 1);
   const [openId, setOpenId] = useState<string | null>(null);
   const params = new URLSearchParams({ page: String(page) });
   if (q) params.set("q", q);

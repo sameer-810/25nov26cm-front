@@ -15,6 +15,7 @@ import { useMcqApi } from "@/mcq/lib/api";
 import { ADMISSION_STATUSES, PAYMENT_METHODS, formatMoney, nameOf, toMinor, toOptions, type Admission, type AdmissionList, type Batch, type Course, type EnrolResult, type Enquiry } from "@/academy/lib/academy";
 import { ListState, Pager, Picker, StatusBadge } from "@/academy/components/common";
 import ConfirmDeleteButton from "@/components/ConfirmDeleteButton";
+import { useHistoryState } from "@/lib/navigation";
 
 // "enrolled" is stored for an approved application (its student exists). "approved" is only on
 // applications approved before approval made the student: they still need their account created.
@@ -35,9 +36,9 @@ export default function AdmissionsPage() {
   const enquiryId = new URLSearchParams(search).get("enquiry") || "";
   // The Students page's Admission button opens the form straight away.
   const startNew = new URLSearchParams(search).get("new") === "1";
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const [q, setQ] = useHistoryState("q", "");
+  const [status, setStatus] = useHistoryState("status", "");
+  const [page, setPage] = useHistoryState("page", 1);
   const [form, setForm] = useState(EMPTY);
   const [createOpen, setCreateOpen] = useState(startNew);
   const [editingId, setEditingId] = useState<string | null>(null);

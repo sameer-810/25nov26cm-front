@@ -27,6 +27,7 @@ import { ProfileReimbursements } from "@/reimbursements/ProfileReimbursements";
 import { ReferralHistoryCard } from "@/academy/components/ReferralHistoryCard";
 import { LEAVE_TYPE_LABELS } from "@/lib/leave";
 import { formatDateTime } from "@/lib/utils";
+import { BackLink } from "@/lib/navigation";
 
 const ROLE_NAMES: Record<string, string> = { org_admin: "Admin", manager: "Manager", teacher: "Teacher", employee: "Employee", member: "Member", student: "Student" };
 const roleLabel = (role: string) => ROLE_NAMES[role] || role;
@@ -64,7 +65,7 @@ export default function MemberProfilePage() {
 
   return (
     <div className="p-4 sm:p-6 space-y-4">
-      <Link href="/members" className="text-sm text-muted-foreground inline-flex items-center gap-1 hover:underline"><ArrowLeft className="w-4 h-4" />Members</Link>
+      <BackLink fallback="/members" className="text-sm text-muted-foreground inline-flex items-center gap-1 hover:underline"><ArrowLeft className="w-4 h-4" />Back</BackLink>
       <Card>
         <CardContent className="p-4 flex flex-col md:flex-row gap-4 md:items-center">
           <div className="relative w-20 h-20 shrink-0">

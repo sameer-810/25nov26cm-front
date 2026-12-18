@@ -21,6 +21,7 @@ import { AssignStudentsDialog, useOrgUsers } from "@/mcq/components/TestAssignDi
 import { useClampPage } from "@/mcq/lib/usePagination";
 import TestWindowFields, { fromLocalInput } from "@/mcq/components/TestWindowFields";
 import { EmptyState } from "@/components/ui/states";
+import { useHistoryState } from "@/lib/navigation";
 
 const PAGE_SIZE = 20;
 
@@ -42,8 +43,8 @@ export default function McqTestsPage() {
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignMode, setAssignMode] = useState<"class" | "home">("class");
   const [selectedTestId, setSelectedTestId] = useState<string | null>(null);
-  const [teacherFilter, setTeacherFilter] = useState("all");
-  const [page, setPage] = useState(1);
+  const [teacherFilter, setTeacherFilter] = useHistoryState("teacherFilter", "all");
+  const [page, setPage] = useHistoryState("page", 1);
   const [form, setForm] = useState({ title: "", description: "", duration: 30, maxAttempts: 1, publishRule: "INSTANT" as PublishRule, startDate: "", endDate: "" });
 
   const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });

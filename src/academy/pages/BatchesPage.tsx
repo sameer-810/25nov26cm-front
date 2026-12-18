@@ -19,6 +19,7 @@ import { ListState, Picker, StatusBadge } from "@/academy/components/common";
 import { BatchEndDate, needsEndDate } from "@/academy/components/BatchEndDate";
 import { ScheduleField, scheduleError } from "@/academy/components/ScheduleField";
 import { formatTimesIn } from "@/lib/utils";
+import { useHistoryState } from "@/lib/navigation";
 
 const STATUSES: BatchStatus[] = ["upcoming", "active", "completed", "cancelled"];
 const TONE: Partial<Record<BatchStatus, string>> = { upcoming: "bg-chart-1/10 text-chart-1", active: "bg-chart-2/10 text-chart-2" };
@@ -145,8 +146,8 @@ export default function BatchesPage() {
   const { user } = useAuth();
   const api = useMcqApi();
   const { toast } = useToast();
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+  const [search, setSearch] = useHistoryState("search", "");
+  const [status, setStatus] = useHistoryState("status", "");
   const [editing, setEditing] = useState<Batch | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [archiving, setArchiving] = useState<Batch | null>(null);

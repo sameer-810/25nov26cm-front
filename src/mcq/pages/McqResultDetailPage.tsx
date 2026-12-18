@@ -16,6 +16,7 @@ import { screenshotUrl, useMcqApi } from "@/mcq/lib/api";
 import { isMcqStaff } from "@/mcq/lib/roles";
 import { pctOf, VIOLATION_LABELS, type McqAttemptDetail } from "@/mcq/lib/types";
 import { formatClock } from "@/lib/utils";
+import { BackLink } from "@/lib/navigation";
 
 export default function McqResultDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -49,7 +50,7 @@ export default function McqResultDetailPage() {
     return (
       <div className="space-y-6 max-w-3xl mx-auto">
         <div className="flex items-center gap-3">
-          <Link href="/results"><Button size="icon" variant="ghost" data-testid="button-back"><ArrowLeft className="w-4 h-4" /></Button></Link>
+          <BackLink fallback="/results"><Button size="icon" variant="ghost" data-testid="button-back"><ArrowLeft className="w-4 h-4" /></Button></BackLink>
           <h1 className="page-title">Result Details</h1>
         </div>
         <Card><CardContent className="p-6 text-sm text-muted-foreground" data-testid="text-result-pending">
@@ -71,7 +72,7 @@ export default function McqResultDetailPage() {
     <div className="space-y-6 max-w-3xl mx-auto">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link href="/results"><Button size="icon" variant="ghost" data-testid="button-back"><ArrowLeft className="w-4 h-4" /></Button></Link>
+          <BackLink fallback="/results"><Button size="icon" variant="ghost" data-testid="button-back"><ArrowLeft className="w-4 h-4" /></Button></BackLink>
           <h1 className="page-title">Result Details</h1>
         </div>
         {isStaff && (

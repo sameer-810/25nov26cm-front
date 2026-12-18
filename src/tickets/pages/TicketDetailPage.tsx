@@ -20,6 +20,7 @@ import RequesterCard from "@/tickets/components/detail/RequesterCard";
 import PropertiesCard from "@/tickets/components/detail/PropertiesCard";
 import PeopleCard from "@/tickets/components/detail/PeopleCard";
 import { formatDateTime } from "@/lib/utils";
+import { BackLink } from "@/lib/navigation";
 
 export default function TicketDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -33,7 +34,7 @@ export default function TicketDetailPage() {
     return (
       <Card><CardContent className="py-12 text-center text-muted-foreground">
         <p>This ticket doesn't exist or you don't have access to it.</p>
-        <Link href="/" className="text-primary underline text-sm">Back to tickets</Link>
+        <BackLink fallback="/" className="text-primary underline text-sm">Back to tickets</BackLink>
       </CardContent></Card>
     );
   }
@@ -48,7 +49,7 @@ export default function TicketDetailPage() {
   return (
     <div className="space-y-4">
       <div>
-        <Link href="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="w-4 h-4" />Tickets</Link>
+        <BackLink fallback="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="w-4 h-4" />Back</BackLink>
         <div className="flex items-center gap-2 flex-wrap mt-2">
           <span className="text-sm font-mono text-muted-foreground" data-testid="text-ticket-key">{ticket.ticketKey}</span>
           <span className={`rounded px-2 py-0.5 text-xs font-medium ${PRIORITY_CLASSES[ticket.priority]}`}>{capitalize(ticket.priority)}</span>

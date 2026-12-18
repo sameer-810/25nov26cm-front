@@ -16,6 +16,7 @@ import { ClaimLimits } from "@/reimbursements/ClaimLimits";
 import { TotalCards } from "@/reimbursements/Totals";
 import type { ExportRow } from "@/reimbursements/exportClaims";
 import { CATEGORIES, KEY, STATUS_TONE, approverNames, day, money, nameOf, statusOf, type ClaimList, type Person } from "@/reimbursements/lib";
+import { useHistoryState } from "@/lib/navigation";
 
 const TABS = [["all", "All"], ["mine", "My Requests"], ["assigned", "Assigned to Me"], ["pending", "Pending"], ["paid", "Paid"], ["rejected", "Rejected"]];
 const NO_FILTERS = { q: "", requester: "", approver: "", category: "", status: "", expenseFrom: "", expenseTo: "", submittedFrom: "", submittedTo: "" };
@@ -25,9 +26,9 @@ export default function ReimbursementsPage() {
   const api = useMcqApi();
   const { user } = useAuth();
   const { toast } = useToast();
-  const [tab, setTab] = useState("all");
+  const [tab, setTab] = useHistoryState("tab", "all");
   const [filters, setFilters] = useState(NO_FILTERS);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useHistoryState("page", 1);
   const [openId, setOpenId] = useState("");
   const [creating, setCreating] = useState(false);
   const [limits, setLimits] = useState(false);

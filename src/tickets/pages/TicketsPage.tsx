@@ -20,6 +20,7 @@ import ViewSwitcher from "@/tickets/components/list/ViewSwitcher";
 import BulkBar from "@/tickets/components/list/BulkBar";
 import type { TicketList, TicketView } from "@/tickets/lib/types";
 import { EmptyState } from "@/components/ui/states";
+import { useHistoryState } from "@/lib/navigation";
 
 const PAGE_SIZE = 50;
 const BOARD_SIZE = 100;
@@ -39,8 +40,8 @@ export default function TicketsPage() {
     const filters = fromUrl(search);
     return filters ? { view: "custom", filters } : null;
   });
-  const [page, setPage] = useState(1);
-  const [sort, setSort] = useState<Sort>({ key: "created", order: "desc" });
+  const [page, setPage] = useHistoryState("page", 1);
+  const [sort, setSort] = useHistoryState<Sort>("sort", { key: "created", order: "desc" });
   const [layout, setLayout] = useState("list");
   const [createOpen, setCreateOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(() => window.innerWidth >= 1024);

@@ -12,6 +12,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Activity, ChevronLeft, ChevronRight, Filter, Calendar, User } from "lucide-react";
+import { useHistoryState } from "@/lib/navigation";
 
 const actionTypes = [
   { value: "login", label: "Login" },
@@ -50,7 +51,7 @@ export default function ActivityLogsPage() {
   const [filterAction, setFilterAction] = useState("all");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useHistoryState("page", 1);
   const limit = 50;
 
   const buildQueryString = () => {

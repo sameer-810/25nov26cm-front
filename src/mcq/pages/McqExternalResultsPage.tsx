@@ -16,6 +16,7 @@ import type { McqExternalAttempt } from "@/mcq/lib/types";
 import ExternalStudentsPanel from "@/mcq/components/ExternalStudentsPanel";
 import { useClampPage } from "@/mcq/lib/usePagination";
 import { formatDateTime, formatClock } from "@/lib/utils";
+import { useHistoryState } from "@/lib/navigation";
 
 interface ListResponse {
   attempts: McqExternalAttempt[];
@@ -26,12 +27,12 @@ interface ListResponse {
 function ExternalAttemptsPanel() {
   const api = useMcqApi();
   const { toast } = useToast();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useHistoryState("search", "");
   const [studentId, setStudentId] = useState("");
   const [testName, setTestName] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useHistoryState("page", 1);
 
   const params = new URLSearchParams({ page: String(page), limit: "20" });
   if (search.trim()) params.set("search", search.trim());

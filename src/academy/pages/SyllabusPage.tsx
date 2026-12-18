@@ -14,6 +14,7 @@ import { useMcqApi } from "@/mcq/lib/api";
 import { Picker, ListState } from "@/academy/components/common";
 import SyllabusTopics from "@/academy/components/SyllabusTopics";
 import type { Course } from "@/academy/lib/academy";
+import { useHistoryState } from "@/lib/navigation";
 
 type SyllabusCourse = Course & { canEdit: boolean };
 
@@ -21,7 +22,7 @@ export default function SyllabusPage() {
   const { user } = useAuth();
   const api = useMcqApi();
   const { toast } = useToast();
-  const [courseId, setCourseId] = useState("");
+  const [courseId, setCourseId] = useHistoryState("courseId", "");
   const [dialog, setDialog] = useState<"create" | "edit" | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [archiving, setArchiving] = useState(false);

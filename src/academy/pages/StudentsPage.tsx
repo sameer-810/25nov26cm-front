@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { GraduationCap, History, Plus, Search, UserPlus } from "lucide-react";
 import { ListState, Pager, Picker } from "@/academy/components/common";
 import StudentSheetActions from "@/academy/components/StudentSheetActions";
+import { useHistoryState } from "@/lib/navigation";
 
 interface DirectoryStudent {
   _id: string; firstName: string; lastName: string; username: string; userId?: string; isActive: boolean; course?: string;
@@ -47,7 +48,7 @@ const describe = (h: HistoryEntry) => ({
 function AssignDialog({ ids, options, onClose }: { ids: string[]; options?: Options; onClose: () => void }) {
   const api = useMcqApi();
   const { toast } = useToast();
-  const [batchId, setBatchId] = useState(KEEP);
+  const [batchId, setBatchId] = useHistoryState("batchId", KEEP);
   const [batchAction, setBatchAction] = useState("add");
   const [teacher, setTeacher] = useState(KEEP);
   const assign = useMutation({
@@ -120,15 +121,15 @@ function HistoryDialog({ student, onClose }: { student: DirectoryStudent; onClos
 export default function StudentsPage({ rowActions }: { rowActions?: (studentId: string) => ReactNode }) {
   const api = useMcqApi();
   const { user } = useAuth();
-  const [q, setQ] = useState("");
-  const [userIdQ, setUserIdQ] = useState("");
-  const [usernameQ, setUsernameQ] = useState("");
-  const [sortBy, setSortBy] = useState("");
-  const [courseId, setCourseId] = useState("");
+  const [q, setQ] = useHistoryState("q", "");
+  const [userIdQ, setUserIdQ] = useHistoryState("userIdQ", "");
+  const [usernameQ, setUsernameQ] = useHistoryState("usernameQ", "");
+  const [sortBy, setSortBy] = useHistoryState("sortBy", "");
+  const [courseId, setCourseId] = useHistoryState("courseId", "");
   const [batchId, setBatchId] = useState("");
-  const [teacherId, setTeacherId] = useState("");
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const [teacherId, setTeacherId] = useHistoryState("teacherId", "");
+  const [status, setStatus] = useHistoryState("status", "");
+  const [page, setPage] = useHistoryState("page", 1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [assigning, setAssigning] = useState<string[] | null>(null);
   const [history, setHistory] = useState<DirectoryStudent | null>(null);
