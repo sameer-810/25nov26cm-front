@@ -30,6 +30,9 @@ interface Role {
   roleName: string;
   description: string;
   isSystem?: boolean;
+  // Manager and Employee: permissions can be edited; `edited` is true once they differ from the built-in defaults.
+  editable?: boolean;
+  edited?: boolean;
   baseRole?: string;
   permissions: Permission[];
   // Custom roles: the permission keys the role grants, and how many members hold it.
@@ -63,9 +66,11 @@ function BaseRoleSelect({ value, onChange, orgType }: { value: string; onChange:
   );
 }
 
-function RoleDialog({ title, open, form, setForm, orgType, catalog, pending, submitLabel, onSubmit, onClose }: {
+function RoleDialog({ title, open, form, setForm, orgType, catalog, pending, submitLabel, onSubmit, onClose, system, onReset }: {
   title: string; open: boolean; form: RoleForm; setForm: (f: RoleForm) => void; orgType: string; catalog: CatalogItem[] | undefined;
   pending: boolean; submitLabel: string; onSubmit: () => void; onClose: () => void;
+  // A built-in role: only its permissions can change, and they can be reset to the defaults.
+  system?: boolean; onReset?: () => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -77,11 +82,11 @@ function RoleDialog({ title, open, form, setForm, orgType, catalog, pending, sub
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="role-name">Role Name</Label>
-            <Input id="role-name" value={form.roleName} onChange={(e) => setForm({ ...form, roleName: e.target.value })} placeholder="e.g. Counsellor" data-testid="input-role-name" />
+            <Input id="role-name" disabled={system} value={form.roleName} onChange={(e) => setForm({ ...form, roleName: e.target.value })} placeholder="e.g. Counsellor" data-testid="input-role-name" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="role-description">Description <span className="text-muted-foreground font-normal text-xs">(optional)</span></Label>
-            <Input id="role-description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Briefly describe this role" data-testid="input-role-description" />
+            <Input id="role-description" disabled={system} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Briefly describe this role" data-testid="input-role-description" />
           </div>
           <div className="space-y-1.5">
             <Label>Permissions</Label>
@@ -91,9 +96,10 @@ function RoleDialog({ title, open, form, setForm, orgType, catalog, pending, sub
               <div className="space-y-2">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-14" />)}</div>
             )}
           </div>
-          <BaseRoleSelect value={form.baseRole} onChange={(baseRole) => setForm({ ...form, baseRole })} orgType={orgType} />
+          {!system && <BaseRoleSelect value={form.baseRole} onChange={(baseRole) => setForm({ ...form, baseRole })} orgType={orgType} />}
         </div>
         <DialogFooter>
+          {system && onReset && <Button variant="ghost" className="sm:mr-auto" disabled={pending} onClick={onReset} data-testid="button-reset-role">Reset to defaults</Button>}
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button onClick={onSubmit} disabled={pending || !form.roleName.trim()} data-testid="button-submit-role">
             {pending ? "Saving..." : submitLabel}
@@ -186,6 +192,15 @@ export default function RolesPermissionsPage() {
     if (!res.ok) throw new Error(data.message || "Request failed");
     return data as Role;
   };
+  // Manager and Employee: change what they start with in this organization, or put the defaults back.
+  const sendSystem = async (name: string, body: { permissions?: string[]; reset?: boolean }) => {
+    const res = await apiFetch(`/api/roles/system/${name}`, {
+      method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || "Request failed");
+    return { _id: `system-${name}` } as Role;
+  };
   const failed = (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" });
   const saved = (role: Role, title: string) => {
     queryClient.invalidateQueries({ queryKey: ["/api/roles"] });
@@ -199,8 +214,14 @@ export default function RolesPermissionsPage() {
     onError: failed,
   });
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: RoleForm }) => send(`/api/roles/${id}`, "PUT", data),
+    mutationFn: ({ role, data }: { role: Role; data: RoleForm }) =>
+      role.isSystem ? sendSystem(role.roleName, { permissions: data.permissions }) : send(`/api/roles/${role._id}`, "PUT", data),
     onSuccess: (role) => { setEditRole(null); saved(role, "Role updated"); },
+    onError: failed,
+  });
+  const resetMutation = useMutation({
+    mutationFn: (role: Role) => sendSystem(role.roleName, { reset: true }),
+    onSuccess: (role) => { setEditRole(null); saved(role, "Back to the default permissions"); },
     onError: failed,
   });
   const deleteMutation = useMutation({
@@ -261,6 +282,11 @@ export default function RolesPermissionsPage() {
                       {!role.isSystem && <span className="inline-flex items-center gap-1 ml-1.5"><Users className="w-3 h-3" aria-hidden />{role.userCount || 0}</span>}
                     </p>
                   </div>
+                  {role.editable && (
+                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0 shrink-0 ml-2" aria-label={`Edit ${role.roleName}`} onClick={(e) => { e.stopPropagation(); openEdit(role); }} data-testid={`button-edit-role-${role._id}`}>
+                      <Pencil className="w-3.5 h-3.5" />
+                    </Button>
+                  )}
                   {!role.isSystem && (
                     <div className="flex gap-1 shrink-0 ml-2">
                       <Button size="sm" variant="ghost" className="h-7 w-7 p-0" aria-label={`Edit ${role.roleName}`} onClick={(e) => { e.stopPropagation(); openEdit(role); }} data-testid={`button-edit-role-${role._id}`}>
@@ -295,9 +321,10 @@ export default function RolesPermissionsPage() {
         onSubmit={() => createMutation.mutate(form)} onClose={() => setCreateOpen(false)}
       />
       <RoleDialog
-        title="Edit Role" open={!!editRole} form={form} setForm={setForm} orgType={orgType} catalog={catalog}
-        pending={updateMutation.isPending} submitLabel="Save Changes"
-        onSubmit={() => editRole && updateMutation.mutate({ id: editRole._id, data: form })} onClose={() => setEditRole(null)}
+        title={editRole?.isSystem ? `Edit ${editRole.roleName} permissions` : "Edit Role"} open={!!editRole} form={form} setForm={setForm} orgType={orgType} catalog={catalog}
+        pending={updateMutation.isPending} submitLabel="Save Changes" system={!!editRole?.isSystem}
+        onReset={editRole?.isSystem ? () => resetMutation.mutate(editRole) : undefined}
+        onSubmit={() => editRole && updateMutation.mutate({ role: editRole, data: form })} onClose={() => setEditRole(null)}
       />
 
       <AlertDialog open={!!deleteId} onOpenChange={(o) => { if (!o) setDeleteId(null); }}>
