@@ -45,10 +45,12 @@ function getRoleTabs(role: string, orgType?: string, allStudents = false) {
     // Member accounts whose admin ticked Attendance.
     const members = { value: "member", label: "Member Attendance", roleFilter: "member" };
     if (orgType === "academy") {
+      // One tab per system role group, so each person (custom roles included, by their base role) shows once.
       return [
         { value: "student", label: "Student Attendance", roleFilter: "student" },
         { value: "teacher", label: "Teacher Attendance", roleFilter: "teacher" },
-        members,
+        { value: "member", label: "Member Attendance", roleFilter: "employee,member" },
+        { value: "other", label: "Other Attendance", roleFilter: "manager" },
         machines,
       ];
     } else {
@@ -178,6 +180,7 @@ export default function AttendancePage() {
             ) : tab.roleFilter ? (
               <TeamAttendanceTab
                 roleFilter={tab.roleFilter}
+                label={tab.value === "other" ? "Others" : undefined}
                 token={token!}
                 viewerRole={user?.role || ""}
                 orgType={orgType}
@@ -290,7 +293,7 @@ function openBulkWhatsappLinks(notifications: any[]) {
   }
 }
 
-function TeamAttendanceTab({ roleFilter, token, viewerRole = "", orgType }: { roleFilter: string; token: string; viewerRole?: string; orgType?: string }) {
+function TeamAttendanceTab({ roleFilter, label, token, viewerRole = "", orgType }: { roleFilter: string; label?: string; token: string; viewerRole?: string; orgType?: string }) {
   const { toast } = useToast();
   const today = localDateString();
   const [selectedPolicyId, setSelectedPolicyId] = useState<string>("");
@@ -444,9 +447,9 @@ function TeamAttendanceTab({ roleFilter, token, viewerRole = "", orgType }: { ro
     }
   }
   // Check-out time and hours: a manager for their employees, the admin for Member accounts.
-  const showHours = (viewerRole === "manager" && roleFilter === "employee") || roleFilter === "member";
+  const showHours = (viewerRole === "manager" && roleFilter === "employee") || roleFilter.split(",").includes("member");
   const pendingCount = pendingApprovalMembers.length;
-  const roleLabel = roleFilter === "student" ? "Students" : roleFilter === "teacher" ? "Teachers" : roleFilter === "manager" ? "Managers" : roleFilter === "member" ? "Members" : "Employees";
+  const roleLabel = label || (roleFilter === "student" ? "Students" : roleFilter === "teacher" ? "Teachers" : roleFilter === "manager" ? "Managers" : roleFilter.split(",").includes("member") ? "Members" : "Employees");
   const hasMultiplePolicies = policies && policies.length > 1;
   const batchOptions: { _id: string; batchName: string; courseId: string | null; course: string }[] = data?.batches || [];
   const courseOptions = [...new Map(batchOptions.filter((b) => b.courseId).map((b) => [b.courseId as string, { _id: b.courseId as string, title: b.course }])).values()];
@@ -595,7 +598,7 @@ function TeamAttendanceTab({ roleFilter, token, viewerRole = "", orgType }: { ro
                       </>
                     )}
                     <TableCell className="text-right max-md:p-0 max-md:border-0 max-md:ml-auto">
-                      {(roleFilter === "student" || roleFilter === "employee") && !isPending && !isNotMarked && (
+                      {(m.role === "student" || m.role === "employee") && !isPending && !isNotMarked && (
                         <Button
                           size="sm"
                           variant="ghost"
