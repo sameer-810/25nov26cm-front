@@ -30,7 +30,7 @@ interface Role {
   roleName: string;
   description: string;
   isSystem?: boolean;
-  // Manager and Employee: permissions can be edited; `edited` is true once they differ from the built-in defaults.
+  // Manager, Employee, Teacher and Student: permissions can be edited; `edited` is true once they differ from the built-in defaults.
   editable?: boolean;
   edited?: boolean;
   baseRole?: string;
@@ -192,7 +192,7 @@ export default function RolesPermissionsPage() {
     if (!res.ok) throw new Error(data.message || "Request failed");
     return data as Role;
   };
-  // Manager and Employee: change what they start with in this organization, or put the defaults back.
+  // Manager, Employee, Teacher and Student: change what they start with in this organization, or put the defaults back.
   const sendSystem = async (name: string, body: { permissions?: string[]; reset?: boolean }) => {
     const res = await apiFetch(`/api/roles/system/${name}`, {
       method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body),

@@ -109,7 +109,6 @@ export default function ReportsPage() {
               <Button variant="outline" size="sm" onClick={() => download(`/api/reports/team?${dates}&format=docx`, "team-attendance.docx")}><FileText className="w-4 h-4 mr-1" />Team attendance (Word)</Button>
             </>
           )}
-          {user?.organizationId?.type === "academy" && <Button variant="outline" size="sm" asChild><Link href="/progress">Student progress reports</Link></Button>}
           <Button variant="outline" size="sm" asChild><Link href="/tickets/reports">Ticket reports</Link></Button>
           <Button variant="outline" size="sm" asChild><Link href="/enquiries">Lead export</Link></Button>
         </CardContent>

@@ -6,10 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { GraduationCap, ClipboardList, FileCheck, BarChart3, BookOpen, FileText, TrendingUp, Clock } from "lucide-react";
+import { GraduationCap, ClipboardList, FileCheck, BarChart3, FileText, TrendingUp, Clock } from "lucide-react";
 import { useMcqApi } from "@/mcq/lib/api";
 import { MCQ_TAKER_ROLES } from "@/mcq/lib/roles";
-import { pctOf, type McqAttemptSummary, type McqQuestion, type McqTest, type OrgUser } from "@/mcq/lib/types";
+import { pctOf, type McqAttemptSummary, type McqTest, type OrgUser } from "@/mcq/lib/types";
 import { StatCard } from "@/components/stat-card";
 import StudentReportsTable from "@/mcq/components/StudentReportsTable";
 import type { Period } from "@/mcq/components/PeriodSelect";
@@ -37,21 +37,17 @@ export default function StaffDashboard() {
     queryKey: ["/api/mcq/tests", "dashboard"],
     queryFn: () => api.get<{ tests: McqTest[]; total: number }>("/api/mcq/tests?limit=100"),
   });
-  const { data: questions, isLoading: qLoading } = useQuery({
-    queryKey: ["/api/mcq/questions", "count"],
-    queryFn: () => api.get<{ questions: McqQuestion[]; total: number }>("/api/mcq/questions?limit=1"),
-  });
   const { data: attempts, isLoading: aLoading } = useQuery({
     queryKey: ["/api/mcq/attempts", "dashboard"],
     queryFn: () => api.get<McqAttemptSummary[]>("/api/mcq/attempts?period=all"),
   });
 
-  if (uLoading || tLoading || qLoading || aLoading) {
+  if (uLoading || tLoading || aLoading) {
     return (
       <div className="space-y-6">
         <Skeleton className="h-8 w-64" />
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-          {[...Array(5)].map((_, i) => <Card key={i}><CardContent className="p-5"><Skeleton className="h-4 w-24 mb-3" /><Skeleton className="h-8 w-16" /></CardContent></Card>)}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => <Card key={i}><CardContent className="p-5"><Skeleton className="h-4 w-24 mb-3" /><Skeleton className="h-8 w-16" /></CardContent></Card>)}
         </div>
       </div>
     );
@@ -69,17 +65,15 @@ export default function StaffDashboard() {
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
           <h1 className="page-title" data-testid="text-mcq-dashboard-title">Welcome, {user?.firstName}</h1>
-          <p className="text-muted-foreground text-sm mt-1">Manage your question bank, tests and results</p>
+          <p className="text-muted-foreground text-sm mt-1">Manage your tests and results</p>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <Link href="/questions"><Button variant="secondary" data-testid="link-question-bank"><BookOpen className="w-4 h-4 mr-2" />Question Bank</Button></Link>
           <Link href="/tests"><Button data-testid="link-create-test"><ClipboardList className="w-4 h-4 mr-2" />Create Test</Button></Link>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard label="My Students" value={students.length} icon={<GraduationCap className="w-5 h-5" />} tone="1" />
-        <StatCard label="Questions" value={questions?.total || 0} icon={<BookOpen className="w-5 h-5" />} tone="4" />
         <StatCard label="Tests" value={tests?.total || 0} icon={<ClipboardList className="w-5 h-5" />} tone="3" />
         <StatCard label="Active Tests" value={activeTests} icon={<FileCheck className="w-5 h-5" />} tone="2" />
         <StatCard label="Avg Score" value={`${avgScore}%`} icon={<TrendingUp className="w-5 h-5" />} tone="5" />

@@ -149,7 +149,7 @@ export default function WhatsappNotificationsPage() {
           <MessageCircle className="w-6 h-6 text-green-600" />
           WhatsApp Notifications
         </h1>
-        <p className="text-muted-foreground">Attendance notifications sent to students and parents via WhatsApp</p>
+        <p className="text-muted-foreground">Absent students: attendance notifications for them and their parents via WhatsApp</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -338,7 +338,7 @@ export default function WhatsappNotificationsPage() {
                     {!hasNumbers(n) && (
                       <Badge variant="secondary" className="bg-muted text-muted-foreground self-start lg:self-center">
                         <Phone className="w-3.5 h-3.5 mr-1" />
-                        No WhatsApp Numbers
+                        No WhatsApp Number
                       </Badge>
                     )}
 

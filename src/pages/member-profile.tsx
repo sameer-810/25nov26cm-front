@@ -184,7 +184,16 @@ export default function MemberProfilePage() {
         {s.mcq && (
           <Section title="MCQ Progress" testId="section-mcq">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2"><Stat label="Assigned" value={s.mcq.assigned} /><Stat label="Completed" value={s.mcq.completed} /><Stat label="Pending" value={s.mcq.pending} /><Stat label="Missed" value={s.mcq.missed} /></div>
-            <ul className="text-sm divide-y">{s.mcq.tests.map((t) => <li key={t.testId} className="py-1 flex justify-between gap-2"><span>{t.title}</span><span className="text-muted-foreground">{t.totalMarks ? `${t.score}/${t.totalMarks} (${t.percentage}%)` : t.state}</span></li>)}</ul>
+            <ul className="text-sm divide-y">{s.mcq.tests.map((t) => (
+              <li key={t.testId} className="py-1">
+                <div className="flex justify-between gap-2"><span>{t.title}</span><span className="text-muted-foreground">{t.totalMarks ? `${t.score}/${t.totalMarks} (${t.percentage}%)` : t.state}</span></div>
+                {(t.history || []).map((h) => (
+                  <p key={h.attemptId} className="text-xs text-muted-foreground" data-testid={`mcq-history-${h.attemptId}`}>
+                    {formatDateTime(h.submittedAt)} · {h.score}/{h.totalMarks} ({h.percentage}%) · {h.correct} correct, {h.incorrect} wrong of {h.totalQuestions} questions
+                  </p>
+                ))}
+              </li>
+            ))}</ul>
           </Section>
         )}
       </div>

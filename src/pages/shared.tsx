@@ -117,7 +117,6 @@ export default function SharedPage() {
                   ))}
                 </ul>
               )}
-              {mcq && !!data?.mcqQuestions.length && <p className="text-xs text-muted-foreground mt-2">They also appear in your <Link href="/mcq/questions" className="underline">question bank</Link>.</p>}
             </CardContent>
           </Card>
         </div>

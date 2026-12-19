@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import {
   LayoutDashboard, Building2, Users, CalendarCheck, CalendarOff, Settings, Timer, MessageCircle, Files, Receipt,
-  ClipboardList, LifeBuoy, Bot, PhoneCall, UserPlus, Wallet, CalendarDays, TrendingUp, BarChart3, Layers, BookOpen, Share2, GraduationCap, Gift, KeyRound,
+  ClipboardList, LifeBuoy, Bot, PhoneCall, UserPlus, Wallet, CalendarDays, BarChart3, Layers, BookOpen, Share2, GraduationCap, Gift, KeyRound,
 } from "lucide-react";
 import type { useAuth } from "@/lib/auth";
 import { canUseReimbursements, canSeeMembers, canSeeShared, canUseAcademy, canUseAcademyPage, canUseCrm, canUseDocuments, canReferFriend, canUseReferrals, canUseProgress, canUseStudentDirectory, canUseTickets, canUseTimeTracking, memberHasAttendance, permitted } from "@/academy/lib/academy";
@@ -91,7 +91,6 @@ export function navItemsFor(user: User): NavItem[] {
   if (canUseAcademy(user, "fees")) items.push({ group: "Academic", title: "Fees", url: "/fees", icon: Wallet });
   if (canUseAcademy(user, "lectures")) items.push({ group: "Academic", title: "Lectures", url: "/lectures", icon: CalendarDays });
   items.push(...academyPages(user));
-  if (canUseProgress(user)) items.push({ group: "Academic", title: user.role === "student" ? "My Progress" : "Student Progress", url: "/progress", icon: TrendingUp });
   return user.role === "student" ? items.filter((i) => !HIDDEN_FOR_STUDENTS.has(i.url)) : items;
 }
 

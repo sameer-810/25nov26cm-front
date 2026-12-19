@@ -125,8 +125,8 @@ export default function DocumentTemplatesPage() {
         body: formData,
       });
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message);
+        const err: { message?: string } = await res.json().catch(() => ({}));
+        throw new Error(err.message || (res.status === 413 ? "The template is larger than 10 MB" : `Upload failed (status ${res.status})`));
       }
       return res.json();
     },
@@ -338,7 +338,7 @@ export default function DocumentTemplatesPage() {
                   onChange={(e) => {
                     const file = e.target.files?.[0] || null;
                     if (file && file.size > 10 * 1024 * 1024) {
-                      toast({ title: "File too large", description: "File size must be less than 10MB.", variant: "destructive" });
+                      toast({ title: "File too large", description: "The template must be 10 MB or smaller.", variant: "destructive" });
                       e.target.value = "";
                       return;
                     }

@@ -24,7 +24,7 @@ interface Props {
 
 const PICK_LIMIT = 100;
 
-// Adds questions that already exist in the question bank to a test, so a
+// Adds questions that already exist (written for other tests) to a test, so a
 // teacher does not have to retype questions for every test.
 export default function QuestionBankPicker({ testId, open, onOpenChange, existingIds, onAdded }: Props) {
   const api = useMcqApi();
@@ -69,7 +69,7 @@ export default function QuestionBankPicker({ testId, open, onOpenChange, existin
     <Dialog open={open} onOpenChange={(v) => { if (!v) setSelected([]); onOpenChange(v); }}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Add from Question Bank</DialogTitle>
+          <DialogTitle>Add existing questions</DialogTitle>
           <DialogDescription>Pick existing questions to add to this test.</DialogDescription>
         </DialogHeader>
 
@@ -81,7 +81,7 @@ export default function QuestionBankPicker({ testId, open, onOpenChange, existin
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9"
-              aria-label="Search question bank"
+              aria-label="Search existing questions"
               data-testid="input-picker-search"
             />
           </div>
@@ -97,7 +97,7 @@ export default function QuestionBankPicker({ testId, open, onOpenChange, existin
         {isLoading ? (
           <div className="space-y-2">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
         ) : questions.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-6">No questions match. Create questions in the Question Bank first.</p>
+          <p className="text-sm text-muted-foreground text-center py-6">No questions match. Use Add Question to write a new one.</p>
         ) : (
           <div className="space-y-3">
             <div className="flex items-center justify-between">

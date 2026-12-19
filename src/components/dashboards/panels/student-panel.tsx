@@ -37,7 +37,7 @@ function Academics({ showFees }: { showFees: boolean }) {
         <StatCard label="Lectures missed" value={missed} icon={<CalendarX />} tone={missed ? "destructive" : "2"} testId="text-student-missed" />
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6">
-        <Panel title="My courses" link={{ href: "/progress", label: "My Progress" }} className="lg:col-span-2" testId="panel-student-courses" {...state}>
+        <Panel title="My courses" className="lg:col-span-2" testId="panel-student-courses" {...state}>
           {courses.length === 0 ? <Empty text="You're not in a batch yet" /> : (
             <ul className="space-y-4">
               {courses.map((c) => (

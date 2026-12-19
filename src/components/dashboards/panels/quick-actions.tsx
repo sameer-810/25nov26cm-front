@@ -7,9 +7,9 @@ import { Card, CardContent } from "@/components/ui/card";
 // action can never point somewhere their role or permissions close.
 const ORDER: Record<string, string[]> = {
   org_admin: ["/members", "/admissions", "/enquiries", "/fees", "/batches", "/lectures", "/attendance", "/leaves", "/reports"],
-  manager: ["/attendance", "/leaves", "/reimbursements", "/enquiries", "/admissions", "/lectures", "/batches", "/progress", "/fees"],
-  teacher: ["/lectures", "/attendance", "/progress", "/batches", "/syllabus", "/mcq", "/leaves", "/enquiries"],
-  student: ["/progress", "/mcq", "/fees", "/refer", "/attendance", "/tickets"],
+  manager: ["/attendance", "/leaves", "/reimbursements", "/enquiries", "/admissions", "/lectures", "/batches", "/fees"],
+  teacher: ["/lectures", "/attendance", "/batches", "/syllabus", "/mcq", "/leaves", "/enquiries"],
+  student: ["/mcq", "/fees", "/refer", "/attendance", "/tickets"],
 };
 const FALLBACK = ["/attendance", "/leaves", "/reimbursements", "/time-tracking", "/enquiries", "/admissions", "/mcq", "/tickets"];
 const SHOWN = 8;

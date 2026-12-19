@@ -32,7 +32,10 @@ interface Template {
   documentType: string;
   templateType: "html" | "docx";
   templateHTML?: string;
+  placeholders?: string[];
 }
+
+const templateKeys = (t: Template) => t.placeholders ?? extractTemplateKeys(t.templateHTML || "");
 
 interface OrgUser {
   _id: string;
@@ -274,9 +277,9 @@ export default function DocumentsPage() {
                             <span className="text-xs text-muted-foreground">{docTypeLabel(t.documentType)}</span>
                             <span className="text-xs font-mono uppercase text-muted-foreground">.{t.templateType}</span>
                           </div>
-                          {t.templateHTML && extractTemplateKeys(t.templateHTML).length > 0 && (
+                          {templateKeys(t).length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-2">
-                              {extractTemplateKeys(t.templateHTML).map((k) => (
+                              {templateKeys(t).map((k) => (
                                 <Badge key={k} variant="secondary" className="text-xs px-1.5 py-0 h-4 font-mono">
                                   {k}
                                 </Badge>

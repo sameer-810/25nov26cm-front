@@ -61,7 +61,6 @@ const academyPageRoutes = (user: Parameters<typeof canUseAcademyPage>[0]) => [
     <Route key="students" path="/students"><Suspense fallback={<McqFallback />}>{canSeeMembers(user) ? <MembersPage view="students" /> : <StudentsPage />}</Suspense></Route>
   ),
 ];
-const ProgressPage = lazy(() => import("@/academy/pages/ProgressPage"));
 const MemberProfilePage = lazy(() => import("@/pages/member-profile"));
 const ReportsPage = lazy(() => import("@/pages/reports"));
 const AssistantWidget = lazy(() => import("@/assistant/AssistantWidget"));
@@ -218,7 +217,6 @@ const PAGE_TITLES: Record<string, string> = {
   batches: "Batches",
   syllabus: "Syllabus",
   students: "Students",
-  progress: "Student Progress",
   reports: "Reports",
   "assistant-admin": "AI Assistant",
 };
@@ -429,11 +427,6 @@ function AuthenticatedRouter() {
         </Route>
       )}
       {academyPageRoutes(user)}
-      {canUseProgress(user) && (
-        <Route path="/progress">
-          <Suspense fallback={<McqFallback />}><ProgressPage /></Suspense>
-        </Route>
-      )}
       {canUseTickets(user) && (
         <Route path="/tickets" nest>
           <Suspense fallback={<McqFallback />}><TicketsRouter /></Suspense>

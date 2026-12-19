@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { isMcqStaff, isMcqTaker } from "@/mcq/lib/roles";
-import { LayoutDashboard, BookOpen, ClipboardList, BarChart3, ExternalLink, TrendingUp, Settings } from "lucide-react";
+import { LayoutDashboard, ClipboardList, BarChart3, ExternalLink, TrendingUp, Settings } from "lucide-react";
 
 interface NavItem {
   label: string;
@@ -16,7 +16,6 @@ function navFor(user: Parameters<typeof isMcqStaff>[0]): NavItem[] {
   if (isMcqStaff(user)) {
     return [
       { label: "Dashboard", href: "/", icon: <LayoutDashboard className={iconClass} /> },
-      { label: "Question Bank", href: "/questions", icon: <BookOpen className={iconClass} /> },
       { label: "Tests", href: "/tests", icon: <ClipboardList className={iconClass} /> },
       { label: "Results", href: "/results", icon: <BarChart3 className={iconClass} /> },
       { label: "External Results", href: "/external-results", icon: <ExternalLink className={iconClass} /> },

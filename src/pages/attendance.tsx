@@ -1,6 +1,6 @@
 import { apiFetch, safeJson } from "@/lib/api";
 import { downloadAuthorized } from "@/lib/download";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
 import { marksAllStudents } from "@/academy/lib/academy";
@@ -88,6 +88,8 @@ export default function AttendancePage() {
   const orgType = user?.organizationId?.type;
   const tabs = getRoleTabs(user?.role || "", orgType, marksAllStudents(user));
   const [activeTab, setActiveTab] = useHistoryState("activeTab", tabs[0]?.value || "my");
+  // A category tab (Students, Teachers, ...) shows its own day's counts; other tabs show your own month.
+  const [tabSummaries, setTabSummaries] = useState<Record<string, AttendanceSummary>>({});
 
   const { data: myRecords, isLoading: myLoading } = useQuery({
     queryKey: ["/api/attendance/my"],
@@ -125,6 +127,9 @@ export default function AttendancePage() {
     enabled: isMember,
   });
 
+  const categoryTab = tabs.find((t) => t.value === activeTab)?.roleFilter;
+  const cards = categoryTab ? tabSummaries[activeTab] : stats;
+
   return (
     <div className="p-6 space-y-6">
       <div>
@@ -138,28 +143,28 @@ export default function AttendancePage() {
         <Card>
           <CardContent className="p-4 text-center">
             <CheckCircle2 className="w-6 h-6 text-chart-2 mx-auto mb-1" />
-            <p className="text-2xl font-bold">{stats?.present || 0}</p>
+            <p className="text-2xl font-bold">{cards?.present || 0}</p>
             <p className="text-xs text-muted-foreground">Present</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
             <Clock className="w-6 h-6 text-chart-4 mx-auto mb-1" />
-            <p className="text-2xl font-bold">{stats?.late || 0}</p>
+            <p className="text-2xl font-bold">{cards?.late || 0}</p>
             <p className="text-xs text-muted-foreground">Late</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
             <XCircle className="w-6 h-6 text-destructive mx-auto mb-1" />
-            <p className="text-2xl font-bold">{stats?.absent || 0}</p>
+            <p className="text-2xl font-bold">{cards?.absent || 0}</p>
             <p className="text-xs text-muted-foreground">Absent</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
             <CalendarCheck className="w-6 h-6 text-primary mx-auto mb-1" />
-            <p className="text-2xl font-bold">{stats?.percentage || 0}%</p>
+            <p className="text-2xl font-bold">{cards?.percentage || 0}%</p>
             <p className="text-xs text-muted-foreground">Rate</p>
           </CardContent>
         </Card>
@@ -185,6 +190,7 @@ export default function AttendancePage() {
                 token={token!}
                 viewerRole={user?.role || ""}
                 orgType={orgType}
+                onSummary={(summary) => setTabSummaries((prev) => ({ ...prev, [tab.value]: summary }))}
               />
             ) : (
               <MyAttendanceTab records={myRecords} isLoading={myLoading} />
@@ -294,7 +300,9 @@ function openBulkWhatsappLinks(notifications: any[]) {
   }
 }
 
-function TeamAttendanceTab({ roleFilter, label, token, viewerRole = "", orgType }: { roleFilter: string; label?: string; token: string; viewerRole?: string; orgType?: string }) {
+interface AttendanceSummary { present: number; late: number; absent: number; total?: number; percentage: number }
+
+function TeamAttendanceTab({ roleFilter, label, token, viewerRole = "", orgType, onSummary }: { roleFilter: string; label?: string; token: string; viewerRole?: string; orgType?: string; onSummary: (summary: AttendanceSummary) => void }) {
   const { toast } = useToast();
   const today = localDateString();
   const [selectedPolicyId, setSelectedPolicyId] = useState<string>("");
@@ -331,6 +339,9 @@ function TeamAttendanceTab({ roleFilter, label, token, viewerRole = "", orgType 
       return safeJson(res);
     },
   });
+
+  const summary = data?.summary as AttendanceSummary | undefined;
+  useEffect(() => { if (summary) onSummary(summary); }, [summary]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const markForUser = useMutation({
     mutationFn: async ({ userId, status }: { userId: string; status: string }) => {

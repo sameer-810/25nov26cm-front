@@ -1,5 +1,8 @@
 import { jsPDF } from "jspdf";
 
+// One submitted MCQ exam as kept on the student's profile (permanent; the MCQ module lists the last six months).
+export interface McqResultEntry { attemptId: string; submittedAt: string; score: number; totalMarks: number; percentage: number; totalQuestions: number; correct: number; incorrect: number }
+
 export interface MemberProfile {
   member: {
     _id: string; firstName: string; lastName: string; username: string; email?: string; phone?: string; role: string;
@@ -35,7 +38,7 @@ export interface MemberProfile {
     tickets?: { raised: number; currentlyAssigned: number; pending: number; resolved: number; replies: number; internalNotes: number; attachments: number; transfersMade: number; tickets: { _id: string; ticketKey: string; subject: string; status: string }[] };
     progress?: { courses: { batchId: string; course: string; batchName: string; progress: number; completed: number; totalPortion: number; pending: number }[]; pending: { _id: string; topicTitle: string; originalDate: string }[] };
     leave?: { approvedDays: number; pending: number; leaves: { _id: string; leaveType: string; startDate: string; endDate: string; isHalfDay?: boolean; days?: number; status: string }[] };
-    mcq?: { assigned: number; completed: number; attempted: number; pending: number; missed: number; tests: { testId: string; title: string; state: string; score?: number; totalMarks?: number; percentage?: number; lastAttemptAt?: string | null }[] };
+    mcq?: { assigned: number; completed: number; attempted: number; pending: number; missed: number; tests: { testId: string; title: string; state: string; score?: number; totalMarks?: number; percentage?: number; lastAttemptAt?: string | null; history?: McqResultEntry[] }[] };
   };
 }
 

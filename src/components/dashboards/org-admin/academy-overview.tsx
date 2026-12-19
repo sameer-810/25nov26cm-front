@@ -64,7 +64,6 @@ export function AcademyOverview({ data: given, title = "Academy" }: { data?: Aca
     <section className="space-y-4" aria-labelledby="academy-overview-title" data-testid="section-academy-overview">
       <div className="flex items-center justify-between gap-2">
         <h2 id="academy-overview-title" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
-        <Button variant="ghost" size="sm" asChild><Link href="/progress">Student Progress</Link></Button>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">

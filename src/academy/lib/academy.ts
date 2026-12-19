@@ -25,9 +25,9 @@ export const canSeeShared = (user: AcademyUser | null | undefined): boolean =>
   !!user && !["student", "superadmin"].includes(user.role) && user.organizationId?.type === "academy";
 export const canSeeMembers = (user: AcademyUser | null | undefined): boolean =>
   user?.role === "org_admin" || (user?.role !== "superadmin" && user?.permissions?.members === true);
-// Tickets are compulsory for every member of an organization; the server decides which tickets each person sees.
+// Tickets are for everyone in an organization except students; the server decides which tickets each person sees.
 export const canUseTickets = (user: AcademyUser | null | undefined): boolean =>
-  !!user && user.role !== "superadmin";
+  !!user && user.role !== "superadmin" && user.role !== "student";
 
 // Member access adds MCQ or Time Tracking to a person's own role. A "member" account has
 // only what was ticked. MCQ access is decided in mcq/lib/roles.
@@ -116,7 +116,9 @@ export const labelOf = (value: string) => {
 
 export const toOptions = (values: readonly string[]) => values.map((value) => ({ value, label: labelOf(value) }));
 
-export interface Person { _id: string; firstName?: string; lastName?: string; role?: string; username?: string; userId?: string }
+export interface Person { _id: string; firstName?: string; lastName?: string; role?: string; username?: string; userId?: string; isActive?: boolean }
+// A batch's students who are still enrolled: active student accounts (deleted accounts never come back from the server).
+export const enrolledStudents = (batch?: { students?: Person[] } | null) => (batch?.students || []).filter((s) => s.role === "student" && s.isActive !== false);
 export const nameOf = (person?: Person | null) => `${person?.firstName || ""} ${person?.lastName || ""}`.trim();
 export const peopleOptions = (people: Person[] = []) => people.map((p) => ({ value: p._id, label: nameOf(p) || p.username || p._id }));
 

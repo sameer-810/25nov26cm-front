@@ -14,10 +14,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Archive, Layers, Loader2, Pencil, Plus, Search, Users } from "lucide-react";
 import { useMcqApi } from "@/mcq/lib/api";
-import { canManageBatches, nameOf, peopleOptions, toOptions, type Batch, type BatchStatus, type Course, type Person } from "@/academy/lib/academy";
+import { canManageBatches, enrolledStudents, nameOf, peopleOptions, toOptions, type Batch, type BatchStatus, type Course, type Person } from "@/academy/lib/academy";
 import { ListState, Picker, StatusBadge } from "@/academy/components/common";
 import { BatchEndDate, needsEndDate } from "@/academy/components/BatchEndDate";
 import { ScheduleField, scheduleError } from "@/academy/components/ScheduleField";
+import { BatchStudentsDialog } from "@/academy/components/BatchStudentsDialog";
 import { formatTimesIn } from "@/lib/utils";
 import { useHistoryState } from "@/lib/navigation";
 
@@ -78,6 +79,9 @@ function BatchDialog({ batch, manages, open, onClose }: { batch: Batch | null; m
   });
 
   const students = people?.students || [];
+  // Counts only active students, as the batch card does; inactive ones stay in the batch untouched.
+  const activeIds = new Set(students.map((s) => s._id));
+  const selectedCount = people ? form.students.filter((id) => activeIds.has(id)).length : form.students.length;
   const term = studentSearch.trim().toLowerCase();
   const shown = term ? students.filter((s) => `${nameOf(s)} ${s.userId || ""}`.toLowerCase().includes(term)) : students;
   const toggle = (id: string, on: boolean) => set("students", on ? [...form.students, id] : form.students.filter((s) => s !== id));
@@ -117,7 +121,7 @@ function BatchDialog({ batch, manages, open, onClose }: { batch: Batch | null; m
             </div>
           </div>
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">Students ({form.students.length})</legend>
+            <legend className="text-sm font-medium">Students ({selectedCount})</legend>
             <Input placeholder="Search students" aria-label="Search students" value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} data-testid="input-batch-student-search" />
             <div className="max-h-56 overflow-y-auto rounded-md border divide-y">
               {shown.length === 0 ? <p className="p-3 text-sm text-muted-foreground">{students.length ? "No student matches" : "No students in this organization yet"}</p> : shown.map((s) => (
@@ -151,6 +155,8 @@ export default function BatchesPage() {
   const [editing, setEditing] = useState<Batch | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [archiving, setArchiving] = useState<Batch | null>(null);
+  // An id, not a copy, so the student list follows the batch list when it refreshes.
+  const [viewingId, setViewingId] = useState<string | null>(null);
 
   const role = user?.role || "";
   // The server allows the same: whoever manages batches any batch, teachers the ones they teach.
@@ -206,7 +212,9 @@ export default function BatchesPage() {
                 <div className="flex items-center gap-x-4 gap-y-1 flex-wrap text-xs text-muted-foreground">
                   <span>{b.startDate} to {b.endDate}</span>
                   {b.schedule && <span>{formatTimesIn(b.schedule)}</span>}
-                  <span className="inline-flex items-center gap-1"><Users className="w-3.5 h-3.5" />{b.students?.length || 0} {b.students?.length === 1 ? "student" : "students"}</span>
+                  <button type="button" className="inline-flex items-center gap-1 hover:text-foreground hover:underline" onClick={() => setViewingId(b._id)} aria-label={`Show the students in ${b.batchName}`} data-testid={`button-batch-students-${b._id}`}>
+                    <Users className="w-3.5 h-3.5" />{enrolledStudents(b).length} {enrolledStudents(b).length === 1 ? "student" : "students"}
+                  </button>
                 </div>
                 <p className="text-xs text-muted-foreground" data-testid={`text-batch-syllabus-${b._id}`}>
                   Syllabus: {b.syllabus?.topics ? `${b.courseId?.title || "course"}, ${b.syllabus.topics} topics${b.syllabus.days ? ` over ${b.syllabus.days} days` : ""}` : "none yet, add topics on Syllabus"}{b.courseId?.duration ? ` · ${b.courseId.duration}` : ""}
@@ -226,6 +234,7 @@ export default function BatchesPage() {
           ))}
         </div>
       </ListState>
+      <BatchStudentsDialog batch={batches.find((b) => b._id === viewingId) || null} onClose={() => setViewingId(null)} />
       <BatchDialog batch={editing} manages={manages} open={dialogOpen} onClose={() => setDialogOpen(false)} />
       <AlertDialog open={!!archiving} onOpenChange={(o) => { if (!o) setArchiving(null); }}>
         <AlertDialogContent>

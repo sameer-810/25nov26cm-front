@@ -279,7 +279,7 @@ export default function McqTestDetailPage() {
         <h2 className="text-lg font-semibold text-foreground">Questions ({questionCount})</h2>
         {isDraft && (
           <div className="flex gap-2 flex-wrap">
-            {canEdit && <Button variant="secondary" onClick={() => setBankOpen(true)} data-testid="button-add-from-bank"><BookOpen className="w-4 h-4 mr-2" />Add from Bank</Button>}
+            {canEdit && <Button variant="secondary" onClick={() => setBankOpen(true)} data-testid="button-add-from-bank"><BookOpen className="w-4 h-4 mr-2" />Add Existing</Button>}
             {canEdit && <Button onClick={() => { setEditingQuestion(null); setQuestionDialogOpen(true); }} data-testid="button-add-question"><Plus className="w-4 h-4 mr-2" />Add Question</Button>}
           </div>
         )}
@@ -330,7 +330,7 @@ export default function McqTestDetailPage() {
                         <AlertDialog>
                           <AlertDialogTrigger asChild><Button size="icon" variant="ghost" data-testid={`button-remove-question-${q._id}`}><Trash2 className="w-3.5 h-3.5 text-destructive" /></Button></AlertDialogTrigger>
                           <AlertDialogContent>
-                            <AlertDialogHeader><AlertDialogTitle>Remove Question</AlertDialogTitle><AlertDialogDescription>Remove this question from the test? It stays in the question bank.</AlertDialogDescription></AlertDialogHeader>
+                            <AlertDialogHeader><AlertDialogTitle>Remove Question</AlertDialogTitle><AlertDialogDescription>Remove this question from the test? Other tests that use it keep it.</AlertDialogDescription></AlertDialogHeader>
                             <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => removeQuestion.mutate(q._id)}>Remove</AlertDialogAction></AlertDialogFooter>
                           </AlertDialogContent>
                         </AlertDialog>

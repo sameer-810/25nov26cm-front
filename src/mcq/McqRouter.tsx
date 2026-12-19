@@ -3,7 +3,6 @@ import { useAuth } from "@/lib/auth";
 import { isMcqStaff, isMcqTaker } from "@/mcq/lib/roles";
 import McqLayout from "@/mcq/components/McqLayout";
 import McqDashboardPage from "@/mcq/pages/McqDashboardPage";
-import McqQuestionsPage from "@/mcq/pages/McqQuestionsPage";
 import McqTestsPage from "@/mcq/pages/McqTestsPage";
 import McqTestDetailPage from "@/mcq/pages/McqTestDetailPage";
 import McqMyTestsPage from "@/mcq/pages/McqMyTestsPage";
@@ -25,7 +24,6 @@ export default function McqRouter() {
     <McqLayout>
       <Switch>
         <Route path="/" component={McqDashboardPage} />
-        {staff && <Route path="/questions" component={McqQuestionsPage} />}
         {staff && <Route path="/tests" component={McqTestsPage} />}
         {staff && <Route path="/tests/:id" component={McqTestDetailPage} />}
         {taker && <Route path="/my-tests" component={McqMyTestsPage} />}

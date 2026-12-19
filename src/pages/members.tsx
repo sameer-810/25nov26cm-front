@@ -91,7 +91,7 @@ export default function MembersPage({ view = "members" }: { view?: "members" | "
   const [accessTouched, setAccessTouched] = useState(false);
 
   const [editForm, setEditForm] = useState({
-    firstName: "", lastName: "", email: "", phone: "", education: "", location: "", role: "", password: "", biometricId: "", managerId: "",
+    firstName: "", lastName: "", username: "", email: "", phone: "", education: "", location: "", role: "", password: "", biometricId: "", managerId: "",
     studentWhatsapp: "", parentWhatsapp: "",
     assignedSchedules: [] as string[],
     roleIds: [] as string[],
@@ -352,6 +352,7 @@ export default function MembersPage({ view = "members" }: { view?: "members" | "
     setEditForm({
       firstName: member.firstName,
       lastName: member.lastName,
+      username: member.username || "",
       email: member.email,
       phone: member.phone || "",
       education: member.education || "",
@@ -448,6 +449,8 @@ export default function MembersPage({ view = "members" }: { view?: "members" | "
 
   // Current Education is required for students. An older student saved without it can still be
   // edited while the field stays empty (the server applies the same rule).
+  // Admins change usernames; a manager only for the employees they manage (the server decides).
+  const canEditUsername = user?.role === "org_admin" || user?.role === "superadmin" || (user?.role === "manager" && selectedMember?.role === "employee");
   const educationRequiredOnEdit = getRoleName(editForm.role) === "student"
     && (!!selectedMember?.education || selectedMember?.role !== "student" || editForm.education !== "");
 
@@ -969,6 +972,8 @@ export default function MembersPage({ view = "members" }: { view?: "members" | "
             if (selectedMember) {
               const data: any = { ...editForm };
               if (!data.password) delete data.password;
+              // The username is sent only when it changed, and only by someone allowed to change it.
+              if (!canEditUsername || data.username.trim().toLowerCase() === selectedMember.username) delete data.username;
               // A shift is for staff; Edit Students covers a student's details only.
               if (getRoleName(editForm.role) === "student") delete data.shift;
               // Only an admin links an employee to their manager.
@@ -993,6 +998,13 @@ export default function MembersPage({ view = "members" }: { view?: "members" | "
               <div><Label>First Name</Label><Input data-testid="input-edit-first" value={editForm.firstName} onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })} required /></div>
               <div><Label>Last Name</Label><Input data-testid="input-edit-last" value={editForm.lastName} onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })} required /></div>
             </div>
+            {canEditUsername && (
+              <div>
+                <Label htmlFor="edit-username">Username</Label>
+                <Input id="edit-username" data-testid="input-edit-username" value={editForm.username} onChange={(e) => setEditForm({ ...editForm, username: e.target.value.replace(/\s/g, "") })} required />
+                <p className="text-xs text-muted-foreground mt-1">They sign in with the new username straight away. Password, User ID and history stay as they are.</p>
+              </div>
+            )}
             <div><Label>Email</Label><Input type="email" data-testid="input-edit-email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} required /></div>
             <div><Label>Phone Number</Label><Input type="tel" data-testid="input-edit-phone" value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} placeholder="e.g. +1 234 567 8900" /></div>
             {getRoleName(editForm.role) === "student" && <div><Label>Location</Label><Input data-testid="input-edit-location" value={editForm.location || ""} onChange={(e) => setEditForm({ ...editForm, location: e.target.value })} placeholder="City or branch" /></div>}
