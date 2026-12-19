@@ -63,13 +63,41 @@ export function Picker({ label, value, onChange, options, allLabel, placeholder 
   );
 }
 
-export function Pager({ page, pages, onChange }: { page: number; pages: number; onChange: (page: number) => void }) {
-  if (pages <= 1) return null;
+export const PAGE_SIZES = [10, 50, 100, 500];
+
+interface PagerProps {
+  page: number;
+  pages: number;
+  onChange: (page: number) => void;
+  // When given, a rows-per-page choice is shown next to the page buttons.
+  size?: number;
+  onSizeChange?: (size: number) => void;
+}
+
+export function Pager({ page, pages, onChange, size, onSizeChange }: PagerProps) {
+  if (pages <= 1 && !onSizeChange) return null;
   return (
-    <div className="flex items-center justify-center gap-3">
-      <Button variant="outline" size="icon" disabled={page <= 1} onClick={() => onChange(page - 1)} aria-label="Previous page"><ChevronLeft className="w-4 h-4" /></Button>
-      <span className="text-sm">Page {page} of {pages}</span>
-      <Button variant="outline" size="icon" disabled={page >= pages} onClick={() => onChange(page + 1)} aria-label="Next page"><ChevronRight className="w-4 h-4" /></Button>
+    <div className="flex items-center justify-center gap-3 flex-wrap">
+      {pages > 1 && (
+        <>
+          <Button variant="outline" size="icon" disabled={page <= 1} onClick={() => onChange(page - 1)} aria-label="Previous page"><ChevronLeft className="w-4 h-4" /></Button>
+          <span className="text-sm">Page {page} of {pages}</span>
+          <Button variant="outline" size="icon" disabled={page >= pages} onClick={() => onChange(page + 1)} aria-label="Next page"><ChevronRight className="w-4 h-4" /></Button>
+        </>
+      )}
+      {onSizeChange && (
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
+          Rows per page
+          <select
+            value={size}
+            onChange={(e) => onSizeChange(Number(e.target.value))}
+            className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+            data-testid="select-page-size"
+          >
+            {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+      )}
     </div>
   );
 }

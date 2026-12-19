@@ -130,11 +130,12 @@ export default function StudentsPage({ rowActions }: { rowActions?: (studentId: 
   const [teacherId, setTeacherId] = useHistoryState("teacherId", "");
   const [status, setStatus] = useHistoryState("status", "");
   const [page, setPage] = useHistoryState("page", 1);
+  const [pageSize, setPageSize] = useHistoryState("limit", 50);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [assigning, setAssigning] = useState<string[] | null>(null);
   const [history, setHistory] = useState<DirectoryStudent | null>(null);
 
-  const params = new URLSearchParams({ page: String(page) });
+  const params = new URLSearchParams({ page: String(page), limit: String(pageSize) });
   if (sortBy) { const [sort, order] = sortBy.split(":"); params.set("sort", sort); params.set("order", order); }
   for (const [key, value] of Object.entries({ q: q.trim(), userId: userIdQ.trim(), username: usernameQ.trim(), courseId, batchId, teacherId, status })) if (value) params.set(key, value);
   const { data, isLoading, error } = useQuery({ queryKey: ["/api/students", params.toString()], queryFn: () => api.get<Directory>(`/api/students?${params}`) });
@@ -227,7 +228,7 @@ export default function StudentsPage({ rowActions }: { rowActions?: (studentId: 
           </CardContent>
         </Card>
       </ListState>
-      <Pager page={page} pages={data?.pages || 1} onChange={(p) => { setPage(p); setSelected(new Set()); }} />
+      <Pager page={page} pages={data?.pages || 1} onChange={(p) => { setPage(p); setSelected(new Set()); }} size={pageSize} onSizeChange={(n) => { setPageSize(n); setPage(1); setSelected(new Set()); }} />
 
       {assigning && <AssignDialog ids={assigning} options={options} onClose={() => { setAssigning(null); setSelected(new Set()); }} />}
       {history && <HistoryDialog student={history} onClose={() => setHistory(null)} />}
