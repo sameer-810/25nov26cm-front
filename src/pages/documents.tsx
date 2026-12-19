@@ -6,6 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { GeneratedDocument, type GeneratedFile } from "@/components/generated-document";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
@@ -16,7 +17,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { FilePlus2, Download, FileText, Loader2 } from "lucide-react";
+import { FilePlus2, FileText, Loader2 } from "lucide-react";
 
 const PRESET_DOC_TYPES: Record<string, string> = {
   salary_slip: "Salary Slip",
@@ -42,7 +43,27 @@ interface OrgUser {
   firstName: string;
   lastName: string;
   role: string;
+  position?: string;
 }
+
+const NO_MEMBER = "none";
+
+const EMPTY_FORM = {
+  templateId: "",
+  userId: "",
+  name: "",
+  postName: "",
+  format: "html",
+  extraData: {} as Record<string, string>,
+  salaryStructureId: "",
+  salaryInputs: {} as Record<string, any>,
+  autoFill: true,
+};
+
+const memberName = (m?: OrgUser) => (m ? `${m.firstName} ${m.lastName}`.trim() : "");
+
+// Certificate details the member's record doesn't hold, asked for when the template uses them.
+const DETAIL_FIELDS = [{ key: "course", label: "Course" }, { key: "duration", label: "Duration" }];
 
 interface SalaryStructure {
   _id: string;
@@ -77,15 +98,9 @@ export default function DocumentsPage() {
   const [generateOpen, setGenerateOpen] = useState(false);
   const [generating, setGenerating] = useState(false);
 
-  const [genForm, setGenForm] = useState({
-    templateId: "",
-    userId: "",
-    format: "html",
-    extraData: {} as Record<string, string>,
-    salaryStructureId: "",
-    salaryInputs: {} as Record<string, any>,
-    autoFill: true,
-  });
+  const [generated, setGenerated] = useState<GeneratedFile | null>(null);
+
+  const [genForm, setGenForm] = useState(EMPTY_FORM);
   const canGenerate = ["org_admin", "manager", "teacher"].includes(user?.role || "");
   const isEndUser = ["employee", "student"].includes(user?.role || "");
 
@@ -147,6 +162,29 @@ export default function DocumentsPage() {
   const inputFields = inputConfig?.fields || [];
 
   const templatePlaceholders: string[] = placeholderData?.placeholders || [];
+  const usedKeys = selectedTemplate ? templateKeys(selectedTemplate) : [];
+  const detailFields = DETAIL_FIELDS.filter((f) => usedKeys.includes(f.key));
+  const postNameUnused = usedKeys.length > 0 && !usedKeys.includes("position") && !usedKeys.includes("designation");
+
+  // A member only fills in what hasn't been typed; what the fields show is what gets printed.
+  function selectMember(value: string) {
+    const next = members.find((m) => m._id === value);
+    setGenForm((prev) => {
+      const current = members.find((m) => m._id === prev.userId);
+      const untouched = (typed: string, fromMember: string) => !typed.trim() || typed === fromMember;
+      return {
+        ...prev,
+        userId: next?._id || "",
+        name: untouched(prev.name, memberName(current)) ? memberName(next) : prev.name,
+        postName: untouched(prev.postName, current?.position || "") ? next?.position || "" : prev.postName,
+      };
+    });
+  }
+
+  function changeOpen(open: boolean) {
+    setGenerateOpen(open);
+    if (!open) setGenerated(null);
+  }
 
   // Reset form data when template changes
   useEffect(() => {
@@ -170,7 +208,7 @@ export default function DocumentsPage() {
   const netSalary = totalEarnings - totalDeductions;
 
   async function handleGenerate() {
-    if (!genForm.templateId || !genForm.userId) return;
+    if (!genForm.templateId || !genForm.name.trim()) return;
 
     // Frontend validation: when manual mode, check all placeholder fields are filled
     if (!genForm.autoFill && templatePlaceholders.length > 0) {
@@ -187,12 +225,14 @@ export default function DocumentsPage() {
 
     setGenerating(true);
     try {
+      const postName = genForm.postName.trim();
+      const extraData = { ...genForm.extraData, name: genForm.name.trim(), position: postName, designation: postName };
       const payload: any = {
         templateId: genForm.templateId,
-        userId: genForm.userId,
+        userId: genForm.userId || undefined,
         autoFill: genForm.autoFill,
-        values: genForm.autoFill ? {} : genForm.extraData,
-        extraData: genForm.extraData,
+        values: genForm.autoFill ? {} : extraData,
+        extraData,
         format: genForm.format,
       };
       if (showSalaryFlow && genForm.salaryStructureId) {
@@ -216,16 +256,8 @@ export default function DocumentsPage() {
       const filenameMatch = contentDisposition.match(/filename="?([^"]+)"?/);
       const filename = filenameMatch ? filenameMatch[1] : `document.${genForm.format}`;
 
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
-
-      setGenerateOpen(false);
-      setGenForm({ templateId: "", userId: "", format: "html", extraData: {}, salaryStructureId: "", salaryInputs: {}, autoFill: true });
-      toast({ title: "Document generated and downloaded" });
+      const isHtml = (res.headers.get("Content-Type") || "").startsWith("text/html");
+      setGenerated({ blob, filename, html: isHtml ? await blob.text() : null });
     } catch (err: any) {
       toast({ title: "Generation failed", description: err.message, variant: "destructive" });
     } finally {
@@ -245,7 +277,7 @@ export default function DocumentsPage() {
           </p>
         </div>
         {canGenerate && (
-          <Button onClick={() => setGenerateOpen(true)} data-testid="button-generate-document">
+          <Button onClick={() => changeOpen(true)} data-testid="button-generate-document">
             <FilePlus2 className="w-4 h-4 mr-2" /> Generate Document
           </Button>
         )}
@@ -291,7 +323,7 @@ export default function DocumentsPage() {
                           size="sm"
                           onClick={() => {
                             const preferredFormat = t.templateType === "docx" ? "docx" : "html";
-                            setGenForm({ templateId: t._id, userId: "", format: preferredFormat, extraData: {}, salaryStructureId: "", salaryInputs: {}, autoFill: true });
+                            setGenForm({ ...EMPTY_FORM, templateId: t._id, format: preferredFormat });
                             setGenerateOpen(true);
                           }}
                           data-testid={`button-use-template-${t._id}`}
@@ -316,11 +348,12 @@ export default function DocumentsPage() {
         </div>
       )}
 
-      <Dialog open={generateOpen} onOpenChange={setGenerateOpen}>
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      <Dialog open={generateOpen} onOpenChange={changeOpen}>
+        <DialogContent className={`${generated?.html ? "max-w-[min(1200px,95vw)]" : "max-w-lg"} max-h-[90vh] overflow-y-auto`}>
           <DialogHeader>
-            <DialogTitle>Generate Document</DialogTitle>
+            <DialogTitle>{generated ? "Document Preview" : "Generate Document"}</DialogTitle>
           </DialogHeader>
+          {generated ? <GeneratedDocument file={generated} onBack={() => setGenerated(null)} /> : <>
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label>Template</Label>
@@ -343,12 +376,13 @@ export default function DocumentsPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label>Member</Label>
-              <Select value={genForm.userId} onValueChange={(v) => setGenForm({ ...genForm, userId: v })}>
+              <Label>Member (optional)</Label>
+              <Select value={genForm.userId || NO_MEMBER} onValueChange={selectMember}>
                 <SelectTrigger data-testid="select-gen-member">
                   <SelectValue placeholder="Select a member" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value={NO_MEMBER}>No member, type the details</SelectItem>
                   {members.map((m) => (
                     <SelectItem key={m._id} value={m._id}>
                       {m.firstName} {m.lastName} ({m.role})
@@ -357,6 +391,49 @@ export default function DocumentsPage() {
                 </SelectContent>
               </Select>
             </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="gen-name">Name <span className="text-destructive">*</span></Label>
+              <Input
+                id="gen-name"
+                value={genForm.name}
+                onChange={(e) => setGenForm({ ...genForm, name: e.target.value })}
+                placeholder="Recipient's full name"
+                maxLength={200}
+                data-testid="input-gen-name"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="gen-post">Post Name / Designation</Label>
+              <Input
+                id="gen-post"
+                value={genForm.postName}
+                onChange={(e) => setGenForm({ ...genForm, postName: e.target.value })}
+                placeholder="Job title or designation"
+                maxLength={200}
+                aria-describedby={postNameUnused ? "gen-post-note" : undefined}
+                data-testid="input-gen-post"
+              />
+              {postNameUnused && (
+                <p id="gen-post-note" className="text-xs text-muted-foreground">
+                  This template has no {"{{designation}}"} or {"{{position}}"}, so the post name won't appear on it.
+                </p>
+              )}
+            </div>
+
+            {detailFields.map((f) => (
+              <div key={f.key} className="space-y-1.5">
+                <Label htmlFor={`gen-${f.key}`}>{f.label}</Label>
+                <Input
+                  id={`gen-${f.key}`}
+                  value={genForm.extraData[f.key] || ""}
+                  onChange={(e) => setGenForm({ ...genForm, extraData: { ...genForm.extraData, [f.key]: e.target.value } })}
+                  maxLength={200}
+                  data-testid={`input-gen-${f.key}`}
+                />
+              </div>
+            ))}
 
             {selectedTemplate && selectedTemplate.templateType === "html" && (
               <div className="space-y-1.5">
@@ -479,24 +556,22 @@ export default function DocumentsPage() {
                 )}
               </div>
             )}
-            {genForm.templateId && templatePlaceholders.length === 0 && !showSalaryFlow && (
-              <p className="text-xs text-muted-foreground">No custom fields detected in this template.</p>
-            )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setGenerateOpen(false)} disabled={generating}>Cancel</Button>
+            <Button variant="outline" onClick={() => changeOpen(false)} disabled={generating}>Cancel</Button>
             <Button
               onClick={handleGenerate}
-              disabled={generating || !genForm.templateId || !genForm.userId}
+              disabled={generating || !genForm.templateId || !genForm.name.trim()}
               data-testid="button-submit-generate"
             >
               {generating ? (
                 <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Generating...</>
               ) : (
-                <><Download className="w-4 h-4 mr-2" /> Generate & Download</>
+                <><FilePlus2 className="w-4 h-4 mr-2" /> Generate</>
               )}
             </Button>
           </DialogFooter>
+          </>}
         </DialogContent>
       </Dialog>
     </div>
