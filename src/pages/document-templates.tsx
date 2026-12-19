@@ -1,27 +1,21 @@
 import { apiFetch } from "@/lib/api";
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { TemplateFormDialog } from "@/components/documents/template-form-dialog";
+import { TemplatePlaceholders } from "@/components/documents/template-placeholders";
+import { fieldOf } from "@/lib/placeholders";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,7 +26,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Upload, Trash2, Download, FileText, FileCode, File } from "lucide-react";
+import { Upload, Trash2, Download, FileText, FileCode, ListChecks, Pencil } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 
@@ -82,7 +76,7 @@ interface Template {
   documentType: string;
   title: string;
   templateType: "html" | "docx";
-  templateFileUrl?: string;
+  placeholders?: string[];
   createdBy?: { firstName: string; lastName: string };
   createdAt: string;
 }
@@ -90,12 +84,11 @@ interface Template {
 export default function DocumentTemplatesPage() {
   const { user, token } = useAuth();
   const { toast } = useToast();
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [uploadOpen, setUploadOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [uploadForm, setUploadForm] = useState({ title: "", documentType: "offer_letter", customType: "" });
+  const [editing, setEditing] = useState<Template | null>(null);
+  const [fieldsOf, setFieldsOf] = useState<Template | null>(null);
 
   const { data: templates = [], isLoading } = useQuery<Template[]>({
     queryKey: ["/api/document-templates"],
@@ -107,37 +100,6 @@ export default function DocumentTemplatesPage() {
       return res.json();
     },
     enabled: !!token && user?.role !== "superadmin",
-  });
-
-  const uploadMutation = useMutation({
-    mutationFn: async () => {
-      if (!selectedFile) throw new Error("No file selected");
-      const formData = new FormData();
-      formData.append("templateFile", selectedFile);
-      formData.append("title", uploadForm.title);
-      const finalType = uploadForm.documentType === "custom"
-        ? uploadForm.customType.trim().toLowerCase().replace(/\s+/g, "_")
-        : uploadForm.documentType;
-      formData.append("documentType", finalType);
-      const res = await apiFetch("/api/document-templates", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body: formData,
-      });
-      if (!res.ok) {
-        const err: { message?: string } = await res.json().catch(() => ({}));
-        throw new Error(err.message || (res.status === 413 ? "The template is larger than 10 MB" : `Upload failed (status ${res.status})`));
-      }
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/document-templates"] });
-      setUploadOpen(false);
-      setSelectedFile(null);
-      setUploadForm({ title: "", documentType: "offer_letter", customType: "" });
-      toast({ title: "Template uploaded successfully" });
-    },
-    onError: (err: Error) => toast({ title: "Upload failed", description: err.message, variant: "destructive" }),
   });
 
   const deleteMutation = useMutation({
@@ -178,13 +140,13 @@ export default function DocumentTemplatesPage() {
       </div>
 
       <div className="rounded-lg border bg-muted/30 p-4 space-y-2">
-        <p className="text-sm font-medium">Supported placeholders in your templates:</p>
+        <p className="text-sm font-medium">Write a placeholder wherever a value should go</p>
         <div className="flex flex-wrap gap-2">
-          {["{{name}}", "{{date}}", "{{position}}", "{{salary}}", "{{course}}", "{{duration}}", "{{organization}}", "{{email}}", "{{phone}}", "{{firstName}}", "{{lastName}}"].map((p) => (
+          {["{{name}}", "{{position}}", "{{joining_date}}", "{{company_name}}", "{{signature}}", "{{stamp}}"].map((p) => (
             <code key={p} className="bg-background border rounded px-2 py-0.5 text-xs font-mono">{p}</code>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">Design your template externally with these placeholders. The system replaces them with real user data during generation.</p>
+        <p className="text-xs text-muted-foreground">These are examples: any name works. Each one becomes a field to fill in when a document is generated. {"{{signature}}"} and {"{{stamp}}"} add your organization's saved images.</p>
       </div>
 
       {isLoading ? (
@@ -220,12 +182,42 @@ export default function DocumentTemplatesPage() {
                   </div>
                 </CardHeader>
                 <CardContent className="pt-0 pb-4 px-4">
+                  {!!t.placeholders?.length && (
+                    <div className="flex flex-wrap gap-1 mb-3">
+                      {t.placeholders.slice(0, 6).map((k) => <Badge key={k} variant="secondary" className="text-xs px-1.5 py-0">{fieldOf(k).label}</Badge>)}
+                      {t.placeholders.length > 6 && <span className="text-xs text-muted-foreground">+{t.placeholders.length - 6} more</span>}
+                    </div>
+                  )}
                   <div className="flex items-center justify-between">
                     <div className="text-xs text-muted-foreground">
                       {t.createdBy && <span>By {t.createdBy.firstName} {t.createdBy.lastName}</span>}
                       {t.createdAt && <span className="ml-2">{format(new Date(t.createdAt), "dd MMM yyyy")}</span>}
                     </div>
                     <div className="flex items-center gap-1">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-muted-foreground hover:text-foreground"
+                        onClick={() => setFieldsOf(t)}
+                        data-testid={`button-template-fields-${t._id}`}
+                        title="View fields"
+                        aria-label={`View fields of ${t.title}`}
+                      >
+                        <ListChecks className="w-3.5 h-3.5" />
+                      </Button>
+                      {canUpload && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2 text-muted-foreground hover:text-foreground"
+                          onClick={() => setEditing(t)}
+                          data-testid={`button-edit-template-${t._id}`}
+                          title="Edit template"
+                          aria-label={`Edit ${t.title}`}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         variant="ghost"
@@ -270,95 +262,16 @@ export default function DocumentTemplatesPage() {
         </div>
       )}
 
-      <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
+      {uploadOpen && <TemplateFormDialog presetTypes={PRESET_TYPES} onClose={() => setUploadOpen(false)} />}
+      {editing && <TemplateFormDialog presetTypes={PRESET_TYPES} template={editing} onClose={() => setEditing(null)} />}
+
+      <Dialog open={!!fieldsOf} onOpenChange={(open) => !open && setFieldsOf(null)}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Upload Template</DialogTitle>
+            <DialogTitle>Fields in {fieldsOf?.title}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label>Template Title</Label>
-              <Input
-                value={uploadForm.title}
-                onChange={(e) => setUploadForm({ ...uploadForm, title: e.target.value })}
-                placeholder="e.g. Monthly Salary Slip"
-                data-testid="input-template-title"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Document Type</Label>
-              <Select
-                value={uploadForm.documentType}
-                onValueChange={(v) => setUploadForm({ ...uploadForm, documentType: v, customType: "" })}
-              >
-                <SelectTrigger data-testid="select-document-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {PRESET_TYPES.map(({ value, label }) => (
-                    <SelectItem key={value} value={value}>{label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {uploadForm.documentType === "custom" && (
-                <Input
-                  value={uploadForm.customType}
-                  onChange={(e) => setUploadForm({ ...uploadForm, customType: e.target.value })}
-                  placeholder="e.g. Experience Letter"
-                  className="mt-1.5"
-                  data-testid="input-custom-doc-type"
-                />
-              )}
-            </div>
-            <div className="space-y-1.5">
-              <Label>Template File</Label>
-              <div
-                className="border-2 border-dashed rounded-lg p-6 text-center cursor-pointer hover:border-primary/50 transition-colors"
-                onClick={() => fileInputRef.current?.click()}
-                data-testid="div-file-drop-zone"
-              >
-                {selectedFile ? (
-                  <div className="space-y-1">
-                    <FileText className="w-8 h-8 mx-auto text-primary" />
-                    <p className="text-sm font-medium">{selectedFile.name}</p>
-                    <p className="text-xs text-muted-foreground">{(selectedFile.size / 1024).toFixed(1)} KB</p>
-                  </div>
-                ) : (
-                  <div className="space-y-1">
-                    <Upload className="w-8 h-8 mx-auto text-muted-foreground" />
-                    <p className="text-sm font-medium">Click to select file</p>
-                    <p className="text-xs text-muted-foreground">HTML or DOCX — max 10MB</p>
-                  </div>
-                )}
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".html,.docx"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0] || null;
-                    if (file && file.size > 10 * 1024 * 1024) {
-                      toast({ title: "File too large", description: "The template must be 10 MB or smaller.", variant: "destructive" });
-                      e.target.value = "";
-                      return;
-                    }
-                    setSelectedFile(file);
-                  }}
-                  data-testid="input-template-file"
-                />
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => { setUploadOpen(false); setSelectedFile(null); }}>Cancel</Button>
-            <Button
-              onClick={() => uploadMutation.mutate()}
-              disabled={uploadMutation.isPending || !selectedFile || !uploadForm.title}
-              data-testid="button-submit-upload"
-            >
-              {uploadMutation.isPending ? "Uploading..." : "Upload Template"}
-            </Button>
-          </DialogFooter>
+          <p className="text-sm text-muted-foreground">The generate form asks for these.</p>
+          {fieldsOf && <TemplatePlaceholders templateId={fieldsOf._id} />}
         </DialogContent>
       </Dialog>
 
