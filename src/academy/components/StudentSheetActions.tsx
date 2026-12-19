@@ -21,7 +21,7 @@ type Row = Record<string, string | number>;
 interface Problem { row: number; name: string }
 interface Report {
   total: number; valid: number; updated: number; unchanged: number;
-  changes: (Problem & { fields: string[]; values: { field: string; from: string; to: string }[] })[];
+  changes: (Problem & { fields: string[]; values: { field: string; from: string; to: string }[]; note?: string })[];
   unmatched: (Problem & { reason: string })[];
   duplicates: (Problem & { reason: string })[];
   failed: (Problem & { message: string })[];
@@ -66,7 +66,7 @@ function ReportView({ report, done }: { report: Report; done: boolean }) {
         <ul className="text-xs max-h-48 overflow-y-auto space-y-1" data-testid="list-sheet-changes">
           {report.changes.map((c) => (
             <li key={c.row}>
-              <span className="font-medium">Row {c.row}: {c.name}</span>
+              <span className="font-medium">Row {c.row}: {c.name}</span>{c.note && <span className="text-muted-foreground"> · {c.note}</span>}
               <ul className="ml-4 list-disc">
                 {(c.values || c.fields.map((field) => ({ field, from: "", to: "" }))).map((v) => (
                   <li key={v.field}>
