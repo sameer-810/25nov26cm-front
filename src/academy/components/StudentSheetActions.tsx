@@ -11,18 +11,21 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Download, FileSpreadsheet } from "lucide-react";
 
-// The columns an exported file must keep; the server checks the same list (utils/academy/studentSheet.js).
-const RECORD_ID = "Record ID (do not edit)";
-const REQUIRED = [RECORD_ID, "Student User ID", "First Name", "Last Name"];
+// The columns an exported file must keep; the server checks the same list (utils/academy/studentSheet.js)
+// and, like here, matches headers by their letters alone, so retyped or reordered headers still count.
+const REQUIRED = ["Record ID", "Student User ID", "First Name", "Last Name"];
+const letters = (header: string) => header.toLowerCase().replace(/\((do not edit|read only)\)/g, "").replace(/[^\p{L}\p{N}]/gu, "");
+const hasColumn = (headers: string[], wanted: string) => headers.some((h) => letters(h) === letters(wanted) || (wanted === "Record ID" && letters(h) === "id"));
 
 type Row = Record<string, string | number>;
 interface Problem { row: number; name: string }
 interface Report {
   total: number; valid: number; updated: number; unchanged: number;
-  changes: (Problem & { fields: string[] })[];
+  changes: (Problem & { fields: string[]; values: { field: string; from: string; to: string }[] })[];
   unmatched: (Problem & { reason: string })[];
   duplicates: (Problem & { reason: string })[];
   failed: (Problem & { message: string })[];
+  ignored: string[];
 }
 
 // Reads the first sheet as text cells. Read-only columns are left out: the server never uses them.
@@ -31,11 +34,14 @@ async function readSheet(file: File): Promise<Row[]> {
   const book = XLSX.read(await file.arrayBuffer(), { cellDates: true });
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(book.Sheets[book.SheetNames[0]], { defval: "", raw: true });
   if (!rows.length) throw new Error("The first sheet has no rows under its header");
-  const missing = REQUIRED.filter((h) => !(h in rows[0]));
+  const headers = Object.keys(rows[0]);
+  const missing = REQUIRED.filter((h) => !hasColumn(headers, h));
   if (missing.length) throw new Error(`Use a file exported from this page. Missing column${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}`);
+  // A date cell is sent as a date; what a spreadsheet program made of it is left to the server to read.
+  const text = (v: unknown) => (v instanceof Date ? XLSX.SSF.format("yyyy-mm-dd", v) : String(v ?? "")).trim();
   return rows.map((r, i) => ({
     row: ((r as { __rowNum__?: number }).__rowNum__ ?? i + 1) + 1,
-    ...Object.fromEntries(Object.entries(r).filter(([k]) => !k.endsWith("(read only)")).map(([k, v]) => [k, (v instanceof Date ? XLSX.SSF.format("yyyy-mm-dd", v) : String(v ?? "")).trim()])),
+    ...Object.fromEntries(Object.entries(r).filter(([k]) => !k.endsWith("(read only)")).map(([k, v]) => [k, text(v)])),
   }));
 }
 
@@ -51,9 +57,25 @@ function ReportView({ report, done }: { report: Report; done: boolean }) {
         <Badge variant={report.duplicates.length ? "destructive" : "outline"}>{report.duplicates.length} duplicates</Badge>
         <Badge variant={report.unmatched.length ? "destructive" : "outline"}>{report.unmatched.length} not found</Badge>
       </div>
+      {!!report.ignored?.length && (
+        <p className="text-xs text-muted-foreground" data-testid="text-sheet-ignored">
+          Not imported, no such detail: {report.ignored.join(", ")}
+        </p>
+      )}
       {!!report.changes.length && (
-        <ul className="text-xs max-h-40 overflow-y-auto space-y-0.5" data-testid="list-sheet-changes">
-          {report.changes.map((c) => <li key={c.row}>Row {c.row}: {c.name} · {c.fields.join(", ")}</li>)}
+        <ul className="text-xs max-h-48 overflow-y-auto space-y-1" data-testid="list-sheet-changes">
+          {report.changes.map((c) => (
+            <li key={c.row}>
+              <span className="font-medium">Row {c.row}: {c.name}</span>
+              <ul className="ml-4 list-disc">
+                {(c.values || c.fields.map((field) => ({ field, from: "", to: "" }))).map((v) => (
+                  <li key={v.field}>
+                    {v.field}{v.to || v.from ? <>: <span className="line-through text-muted-foreground">{v.from || "(empty)"}</span> → {v.to || "(empty)"}</> : null}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
         </ul>
       )}
       {[...report.failed.map((f) => ({ ...f, reason: f.message })), ...report.duplicates, ...report.unmatched].length > 0 && (
