@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api";
+import { shownRole } from "@/lib/memberRole";
 import { getInitials, formatTime12 } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -506,7 +507,7 @@ export default function MembersPage({ view = "members" }: { view?: "members" | "
     </>),
     role: (<>
       <span className={`text-xs px-2 py-1 rounded-md ${roleBadgeColors[m.role] || ""}`}>
-        {roleLabels[m.role] || m.role}
+        {shownRole(m, roleLabels, rolesData)}
       </span>
     </>),
     whatsapp: (<>
