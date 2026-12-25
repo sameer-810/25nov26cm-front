@@ -48,6 +48,7 @@ const LecturesPage = lazy(() => import("@/academy/pages/LecturesPage"));
 const BatchesPage = lazy(() => import("@/academy/pages/BatchesPage"));
 const SyllabusPage = lazy(() => import("@/academy/pages/SyllabusPage"));
 const StudentsPage = lazy(() => import("@/academy/pages/StudentsPage"));
+const RaiseTicketPage = lazy(() => import("@/pages/raise-ticket"));
 
 // Batches and Syllabus, for every role that may open them (the sidebar uses the same check).
 const academyPageRoutes = (user: Parameters<typeof canUseAcademyPage>[0]) => [
@@ -534,6 +535,7 @@ function App() {
             <Route path="/mcq/external-test/:shareToken">
               <Suspense fallback={<McqFallback />}><McqExternalTestPage /></Suspense>
             </Route>
+          <Route path="/raise-ticket"><Suspense fallback={<McqFallback />}><RaiseTicketPage /></Suspense></Route>
             <Route component={AppLayout} />
           </Switch>
         </AuthProvider>
@@ -544,4 +546,3 @@ function App() {
 }
 
 export default App;
-  

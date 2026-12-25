@@ -1,3 +1,4 @@
+import { setClockZone } from "@/lib/utils";
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { apiFetch, postJson, safeJson } from "./api";
 import { queryClient } from "./queryClient";
@@ -59,6 +60,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [mustChangePassword, setMustChangePassword] = useState(false);
   const [isImpersonating, setIsImpersonating] = useState(() => !!localStorage.getItem("superadminToken"));
   const [impersonatedOrgName, setImpersonatedOrgName] = useState<string | null>(() => localStorage.getItem("impersonatedOrgName"));
+
+  useEffect(() => { setClockZone(user?.organizationId?.timezone); }, [user]);
 
   const fetchUser = useCallback(async (authToken: string) => {
     try {

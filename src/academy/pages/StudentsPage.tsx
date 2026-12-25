@@ -12,9 +12,10 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { GraduationCap, History, Plus, Search, UserPlus } from "lucide-react";
+import { GraduationCap, History, Plus, Search, Trash2, UserPlus } from "lucide-react";
 import { ListState, Pager, Picker } from "@/academy/components/common";
 import StudentSheetActions from "@/academy/components/StudentSheetActions";
+import ImportMembersDialog from "@/components/members/ImportMembersDialog";
 import { useHistoryState } from "@/lib/navigation";
 
 interface DirectoryStudent {
@@ -89,6 +90,43 @@ function AssignDialog({ ids, options, onClose }: { ids: string[]; options?: Opti
   );
 }
 
+// Nothing is deleted until the Delete button here is pressed: opening this only reads what would go.
+function DeleteStudentDialog({ student, onClose }: { student: DirectoryStudent; onClose: () => void }) {
+  const api = useMcqApi();
+  const { toast } = useToast();
+  const { data, isLoading, error } = useQuery({ queryKey: ["/api/users", student._id, "delete-impact"], queryFn: () => api.get<{ items: { label: string; count: number }[] }>(`/api/users/${student._id}/delete-impact`) });
+  const remove = useMutation({
+    mutationFn: () => api.delete(`/api/users/${student._id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/students"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/batches"] });
+      toast({ title: "Student deleted", description: `${fullName(student)} and their records were removed` });
+      onClose();
+    },
+    onError: (e: Error) => toast({ title: "Could not delete", description: e.message, variant: "destructive" }),
+  });
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o && !remove.isPending) onClose(); }}>
+      <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Delete {fullName(student)}?</DialogTitle>
+          <DialogDescription>This permanently removes the student and everything below from the database. It cannot be undone.</DialogDescription>
+        </DialogHeader>
+        <ListState isLoading={isLoading} error={error as Error | null} isEmpty={!data?.items.length} emptyText="No other records are linked to this student" icon={Trash2}>
+          <ul className="text-sm space-y-1" data-testid="list-delete-impact">
+            {data?.items.map((i) => <li key={i.label} className="flex justify-between border-b py-1 last:border-0"><span>{i.label}</span><span className="font-medium">{i.count}</span></li>)}
+          </ul>
+        </ListState>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={remove.isPending}>Cancel</Button>
+          <Button variant="destructive" onClick={() => remove.mutate()} disabled={isLoading || !!error || remove.isPending} data-testid="button-confirm-delete-student">{remove.isPending ? "Deleting..." : "Delete permanently"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function HistoryDialog({ student, onClose }: { student: DirectoryStudent; onClose: () => void }) {
   const api = useMcqApi();
   const { data, isLoading, error } = useQuery({ queryKey: ["/api/students", student._id, "assignments"], queryFn: () => api.get<HistoryEntry[]>(`/api/students/${student._id}/assignments`) });
@@ -132,6 +170,7 @@ export default function StudentsPage({ rowActions }: { rowActions?: (studentId: 
   const [page, setPage] = useHistoryState("page", 1);
   const [pageSize, setPageSize] = useHistoryState("limit", 50);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState<DirectoryStudent | null>(null);
   const [assigning, setAssigning] = useState<string[] | null>(null);
   const [history, setHistory] = useState<DirectoryStudent | null>(null);
 
@@ -154,6 +193,7 @@ export default function StudentsPage({ rowActions }: { rowActions?: (studentId: 
         </div>
         <div className="flex gap-2 flex-wrap">
           <StudentSheetActions canImport={!!data?.canEdit} />
+          {user?.role === "org_admin" && <ImportMembersDialog kind="students" />}
           {data?.canAssign && (
             <Button variant="outline" disabled={!selected.size} onClick={() => setAssigning([...selected])} data-testid="button-assign-selected">
               <UserPlus className="w-4 h-4 mr-2" />Assign {selected.size || ""} selected
@@ -219,6 +259,7 @@ export default function StudentsPage({ rowActions }: { rowActions?: (studentId: 
                         <Button size="sm" variant="ghost" onClick={() => setHistory(s)} aria-label={`Assignment history of ${fullName(s)}`}><History className="w-4 h-4" /></Button>
                         {data?.canAssign && <Button size="sm" variant="outline" onClick={() => setAssigning([s._id])}>Assign</Button>}
                         {rowActions?.(s._id)}
+                        {user?.role === "org_admin" && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleting(s)} aria-label={`Delete ${fullName(s)}`} data-testid={`button-delete-student-${s._id}`}><Trash2 className="w-4 h-4" /></Button>}
                       </div>
                     </td>
                   </tr>
@@ -231,6 +272,7 @@ export default function StudentsPage({ rowActions }: { rowActions?: (studentId: 
       <Pager page={page} pages={data?.pages || 1} onChange={(p) => { setPage(p); setSelected(new Set()); }} size={pageSize} onSizeChange={(n) => { setPageSize(n); setPage(1); setSelected(new Set()); }} />
 
       {assigning && <AssignDialog ids={assigning} options={options} onClose={() => { setAssigning(null); setSelected(new Set()); }} />}
+      {deleting && <DeleteStudentDialog student={deleting} onClose={() => setDeleting(null)} />}
       {history && <HistoryDialog student={history} onClose={() => setHistory(null)} />}
     </div>
   );

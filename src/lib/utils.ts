@@ -39,10 +39,21 @@ export const formatTimesIn = (text: string | null | undefined): string =>
 
 const toDate = (value: string | number | Date | null | undefined) => (value instanceof Date ? value : new Date(value ?? ""));
 
-// The time of an instant on the user's clock, 12-hour: "3:05 PM" (or "3:05:09 PM").
-export function formatClock(value: string | number | Date | null | undefined, withSeconds = false): string {
+// The organization's time zone, set once the signed-in user is known. Every clock shown for an instant
+// uses it, so the portal reads the same on any device; without one the device clock is used.
+let clockZone: string | undefined;
+export const setClockZone = (zone?: string | null) => { clockZone = zone || undefined; };
+
+// The time of an instant in the organization's zone, 12-hour: "3:05 PM" (or "3:05:09 PM").
+export function formatClock(value: string | number | Date | null | undefined, withSeconds = false, zone?: string): string {
   const d = toDate(value);
   if (Number.isNaN(d.getTime())) return "";
+  const timeZone = zone || clockZone;
+  if (timeZone) {
+    try {
+      return new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit", hour12: true, ...(withSeconds ? { second: "2-digit" } : {}) }).format(d);
+    } catch { /* malformed legacy setting: retain the device-clock fallback */ }
+  }
   const pad = (n: number) => String(n).padStart(2, "0");
   return formatTime12(`${d.getHours()}:${pad(d.getMinutes())}${withSeconds ? `:${pad(d.getSeconds())}` : ""}`);
 }

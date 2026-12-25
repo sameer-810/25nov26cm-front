@@ -14,7 +14,7 @@ import { Download, FileSpreadsheet } from "lucide-react";
 
 type Field = string;
 interface FieldSpec { key: Field; label: string; required?: boolean; guesses: string[] }
-const USER_ID: FieldSpec = { key: "userId", label: "User ID (blank: next number from Settings)", guesses: ["user id", "userid", "id", "id no", "id no.", "id number", "roll no", "roll no.", "roll number", "student id", "member id", "employee id"] };
+const USER_ID: FieldSpec = { key: "userId", label: "User ID (blank: next number from Settings)", guesses: ["user id", "userid", "student user id", "id", "id no", "id no.", "id number", "roll no", "roll no.", "roll number", "student id", "member id", "employee id"] };
 const MEMBER_FIELDS: FieldSpec[] = [
   USER_ID,
   { key: "firstName", label: "First name", required: true, guesses: ["first name", "firstname", "first_name", "given name"] },
@@ -38,8 +38,9 @@ const MEMBER_FIELDS: FieldSpec[] = [
 const STUDENT_FIELDS: FieldSpec[] = [
   { ...USER_ID, label: "Student ID (blank: next number from Settings)", guesses: [...USER_ID.guesses.filter((g) => g !== "user id" && g !== "userid")] },
   { key: "username", label: "Username (the student's login)", required: true, guesses: ["username", "user name", "login", "login id", "user_name", "user id", "userid"] },
-  { key: "password", label: "Password", required: true, guesses: ["password", "initial password", "pass"] },
-  { key: "name", label: "Full name", required: true, guesses: ["name", "full name", "student name", "student"] },
+  { key: "password", label: "Password (blank: give a sign-in later with Reset Password)", guesses: ["password", "initial password", "pass"] },
+  { key: "name", label: "Full name (or first name)", required: true, guesses: ["name", "full name", "student name", "student", "first name", "firstname"] },
+  { key: "lastName", label: "Last name (when the name is split)", guesses: ["last name", "lastname", "surname"] },
   { key: "phone", label: "Contact", guesses: ["contact", "phone", "mobile", "phone number", "contact number", "mobile number"] },
   { key: "whatsapp", label: "WhatsApp", guesses: ["whatsapp", "whatsapp number", "whats app", "student whatsapp"] },
   { key: "location", label: "Location", guesses: ["location", "city", "branch", "address"] },
@@ -89,8 +90,8 @@ const KINDS: Record<string, { fields: FieldSpec[]; endpoint: string; noun: strin
     } as Record<string, string | number>,
   },
   students: {
-    fields: STUDENT_FIELDS, endpoint: "/api/users/import-students", noun: "Students", button: "Import Students", file: "student",
-    description: "Excel (.xlsx, .xls) or CSV, up to 500 rows. Each row needs a username or a name; everything else is imported when it's there and can be completed later on the student's profile. The username and password become the student's login (they change the password at first sign-in). Total fees becomes a fee record and Total received an opening balance against it; the sheet's amounts and status are kept as written, and anything that doesn't add up is flagged for review, never changed. A username already imported updates that student without billing them again, and empty cells never clear saved details.",
+    fields: STUDENT_FIELDS, endpoint: "/api/users/import-students", noun: "Students", button: "Add Students from Excel", file: "student",
+    description: "Excel (.xlsx, .xls) or CSV, up to 500 rows. Each row needs a username or a name; everything else is imported when it's there and can be completed later on the student's profile. The username and password become the student's login (they change the password at first sign-in). Username and name are required; a password is optional (without one, give the student a sign-in with Reset Password). Total fees becomes a fee record and Total received an opening balance against it; the sheet's amounts and status are kept as written, and anything that doesn't add up is flagged for review, never changed. A username already imported updates that student without billing them again, and empty cells never clear saved details.",
     sample: {
       Username: "AK1011", Password: "Temp@1234", Name: "Asha Khan", Location: "Pune", Course: "AI Mastery", "Total Fees": 25000, "Total Received": 10000, Balance: 15000,
       "Joining Date": "2026-01-05", "Due Date": "", "Payment Status": "Partial", Contact: "9876543210", WhatsApp: "",
@@ -173,7 +174,9 @@ export default function ImportMembersDialog({ kind = "members" }: { kind?: "memb
       setHeaders(cols);
       setSheet(rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, (v instanceof Date ? XLSX.SSF.format("yyyy-mm-dd", v) : String(v ?? "")).trim()]))));
       setLines(rows.map((r, i) => ((r as { __rowNum__?: number }).__rowNum__ ?? i + 1) + 1));
-      const guess = (f: FieldSpec) => cols.find((c) => [f.label.toLowerCase(), ...f.guesses].includes(c.trim().toLowerCase()));
+      // A "Status" column of Active / Inactive is the account's status, not the fee status.
+      const accountStatus = (c: string) => rows.every((r) => ["", "active", "inactive"].includes(String(r[c] ?? "").trim().toLowerCase()));
+      const guess = (f: FieldSpec) => cols.find((c) => [f.label.toLowerCase(), ...f.guesses].includes(c.trim().toLowerCase()) && !(f.key === "paymentStatus" && accountStatus(c)));
       setMap(Object.fromEntries(FIELDS.map((f) => [f.key, guess(f) || SKIP])) as Record<Field, string>);
       setPreview(null);
       setDone(null);

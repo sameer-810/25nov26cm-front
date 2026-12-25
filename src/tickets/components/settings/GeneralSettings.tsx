@@ -17,6 +17,8 @@ interface Config {
   priorityMatrix: Record<string, string>;
   requesterReplyStatus: string;
   closeRequiresChildrenClosed: boolean;
+  publicIntakeAgentId?: string | null;
+  publicIntakeGroupId?: string | null;
   emailNotifications: Record<EmailEvent, boolean>;
 }
 
@@ -35,6 +37,7 @@ const URL = "/api/tickets/settings/config";
 export default function GeneralSettings() {
   const api = useMcqApi();
   const { toast } = useToast();
+  const { data: meta } = useQuery({ queryKey: ["/api/tickets/meta"], queryFn: () => api.get<{ groups: { _id: string; name: string }[]; agents: { _id: string; firstName: string; lastName: string }[] }>("/api/tickets/meta") });
   const { data } = useQuery({ queryKey: [URL], queryFn: () => api.get<Config>(URL) });
   const [form, setForm] = useState<Config | null>(null);
   const [newStatus, setNewStatus] = useState({ label: "", type: "open" as StatusType });
@@ -103,6 +106,34 @@ export default function GeneralSettings() {
             </Select>
           </div>
           <Button onClick={() => save.mutate({ closeRequiresChildrenClosed: form.closeRequiresChildrenClosed, requesterReplyStatus: form.requesterReplyStatus })}>Save Behaviour</Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">Public support form</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">Tickets raised by people without an account (the /raise-ticket page) go to this agent; if none, to the next member of this group; if neither, they stay unassigned and the admins are told.</p>
+          <div className="space-y-2">
+            <Label>Default assignee</Label>
+            <Select value={form.publicIntakeAgentId || "none"} onValueChange={(v) => setForm({ ...form, publicIntakeAgentId: v === "none" ? null : v })}>
+              <SelectTrigger data-testid="select-intake-agent"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No one</SelectItem>
+                {(meta?.agents || []).map((a) => <SelectItem key={a._id} value={a._id}>{a.firstName} {a.lastName}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>Fallback group</Label>
+            <Select value={form.publicIntakeGroupId || "none"} onValueChange={(v) => setForm({ ...form, publicIntakeGroupId: v === "none" ? null : v })}>
+              <SelectTrigger data-testid="select-intake-group"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No group</SelectItem>
+                {(meta?.groups || []).map((g) => <SelectItem key={g._id} value={g._id}>{g.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <Button onClick={() => save.mutate({ publicIntakeAgentId: form.publicIntakeAgentId || null, publicIntakeGroupId: form.publicIntakeGroupId || null })} data-testid="button-save-public-intake">Save</Button>
         </CardContent>
       </Card>
 

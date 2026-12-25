@@ -173,10 +173,10 @@ export function CheckInCard({ today }: { today?: TodayAttendance }) {
               </div>
               <div className="flex items-center gap-x-4 gap-y-1 mt-2 flex-wrap text-sm text-muted-foreground">
                 {(firstIn || today?.todayCheckIn) && (
-                  <span data-testid="text-today-checkin">In: {firstIn ? formatClock(firstIn) : today?.todayCheckIn}</span>
+                  <span data-testid="text-today-checkin">In: {firstIn ? formatClock(firstIn, false, user?.organizationId?.timezone) : today?.todayCheckIn}</span>
                 )}
                 {(lastOut || today?.todayCheckOut) && (
-                  <span data-testid="text-today-checkout">Out: {lastOut ? formatClock(lastOut) : today?.todayCheckOut}</span>
+                  <span data-testid="text-today-checkout">Out: {lastOut ? formatClock(lastOut, false, user?.organizationId?.timezone) : today?.todayCheckOut}</span>
                 )}
                 {worked && (
                   <span className="flex items-center gap-1" data-testid="text-today-worked">

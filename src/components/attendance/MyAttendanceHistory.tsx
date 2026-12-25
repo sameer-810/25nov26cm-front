@@ -107,8 +107,8 @@ export function MyAttendanceHistory() {
                     return (
                       <TableRow key={r._id} data-testid={`row-my-att-${r._id}`}>
                         <TableCell className="font-medium whitespace-nowrap">{shortDate(r.date)}{r.policyId?.name && <span className="block text-xs text-muted-foreground font-normal">{r.policyId.name}</span>}</TableCell>
-                        <TableCell className="whitespace-nowrap">{sessions[0] ? formatClock(sessions[0].checkIn) : formatTime12(r.checkInTime) || "—"}</TableCell>
-                        {timed && <TableCell className="whitespace-nowrap">{open ? "Checked in" : last?.checkOut ? formatClock(last.checkOut) : formatTime12(r.checkOutTime) || "—"}</TableCell>}
+                        <TableCell className="whitespace-nowrap">{sessions[0] ? formatClock(sessions[0].checkIn, false, user?.organizationId?.timezone) : formatTime12(r.checkInTime) || "—"}</TableCell>
+                        {timed && <TableCell className="whitespace-nowrap">{open ? "Checked in" : last?.checkOut ? formatClock(last.checkOut, false, user?.organizationId?.timezone) : formatTime12(r.checkOutTime) || "—"}</TableCell>}
                         {timed && <TableCell className="whitespace-nowrap">{sessions.length ? `${formatMinutes(sessionMinutes(sessions))}${sessions.length > 1 ? ` (${sessions.length})` : ""}` : "—"}</TableCell>}
                         <TableCell><StatusBadge status={r.status} /></TableCell>
                         <TableCell className="text-muted-foreground whitespace-nowrap">{sourcesOf(r)}</TableCell>

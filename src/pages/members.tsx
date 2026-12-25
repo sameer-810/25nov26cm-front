@@ -601,7 +601,7 @@ export default function MembersPage({ view = "members" }: { view?: "members" | "
           <Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" title="Reset Password" onClick={() => { if (confirm(`Reset password for ${m.firstName} ${m.lastName}?`)) resetPassword.mutate(m._id); }} data-testid={`button-reset-password-${m._id}`} disabled={resetPassword.isPending}>
             <KeyRound className="w-3.5 h-3.5" />
           </Button>
-          {["superadmin", "org_admin"].includes(user?.role || "") && (
+          {["superadmin", "org_admin"].includes(user?.role || "") && m.role !== "student" && (
             <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => { if (confirm(`Delete ${m.firstName} ${m.lastName}?`)) deleteUser.mutate(m._id); }} data-testid={`button-delete-member-${m._id}`}>
               <Trash2 className="w-3.5 h-3.5" />
             </Button>
@@ -611,13 +611,22 @@ export default function MembersPage({ view = "members" }: { view?: "members" | "
     </>),
   });
   const isMobile = useIsMobile();
-  // Students-tab rows: the same status switch and Edit / Reset Password / Delete as a member row.
+  // Student profile owns editing. Keep operational status controls here, but never inject the generic member pencil.
   const byId = new Map<string, any>((members || []).map((m: any) => [m._id, m]));
   const studentRowActions = (id: string) => {
     const m = byId.get(id);
     if (!m) return null;
     const cells = memberCells(m);
-    return <div className="flex items-center gap-2">{cells.status}{cells.actions}</div>;
+    return (
+      <div className="flex items-center gap-2">
+        {cells.status}
+        {canManageRole(m.role) && (
+          <Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" title="Reset Password" onClick={() => { if (confirm(`Reset password for ${m.firstName} ${m.lastName}?`)) resetPassword.mutate(m._id); }} data-testid={`button-reset-password-${m._id}`} disabled={resetPassword.isPending}>
+            <KeyRound className="w-3.5 h-3.5" />
+          </Button>
+        )}
+      </div>
+    );
   };
   const showTeacher = ["superadmin", "org_admin"].includes(user?.role || "") && orgType === "academy";
 
